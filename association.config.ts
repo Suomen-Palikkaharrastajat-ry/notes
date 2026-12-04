@@ -146,4 +146,8 @@ export const config = {
       logoSvgPath: "assets/logo.svg",
     },
   ],
+  spellcheck: {
+    // Brand names and acronyms the Finnish speller must accept.
+    allowWords: ["LEGO"],
+  },
 } as const;
