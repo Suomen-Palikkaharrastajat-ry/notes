@@ -151,7 +151,7 @@ export const config = {
     allowWords: [
         "LEGO",
         "Discord",
-        "botti",
+        "botti", "botin", "bottia", "botit", "bottiin",
     ],
   },
 } as const;
