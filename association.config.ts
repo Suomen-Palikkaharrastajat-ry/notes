@@ -148,6 +148,10 @@ export const config = {
   ],
   spellcheck: {
     // Brand names and acronyms the Finnish speller must accept.
-    allowWords: ["LEGO"],
+    allowWords: [
+        "LEGO",
+        "Discord",
+        "botti",
+    ],
   },
 } as const;
