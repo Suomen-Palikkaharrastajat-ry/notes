@@ -47,6 +47,9 @@ function organizationConfig() {
       faviconDataUrl: `data:image/svg+xml,${encodeURIComponent(faviconSvg)}`,
     },
     templates: templateData,
+    spellcheck: {
+      allowWords: [...(associationConfig.spellcheck?.allowWords ?? [])],
+    },
   };
 }
 

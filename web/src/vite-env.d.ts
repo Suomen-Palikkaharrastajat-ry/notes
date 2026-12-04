@@ -22,6 +22,10 @@ declare const __ORGANIZATION_CONFIG__: {
     faviconDataUrl?: string;
   };
   templates: import("./templates.ts").DocumentTemplate[];
+  spellcheck?: {
+    /** Words the Finnish speller accepts without checking (see association.config.ts). */
+    allowWords?: readonly string[];
+  };
 };
 
 declare module "markdown-it-deflist" {
