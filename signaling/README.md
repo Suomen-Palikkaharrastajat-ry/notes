@@ -81,6 +81,13 @@ CREATE TABLE IF NOT EXISTS updates (
     room. If an active broadcaster is already connected (`readyState === WebSocket.OPEN`),
     incoming connections requesting `?role=broadcaster` are rejected with
     `HTTP 409 Conflict` ("Broadcaster already connected") to prevent room hijacking.
+  - **Stale broadcaster takeover**: broadcasters may send a `ping` text frame
+    (every 10 s), answered `pong` by the Durable Object's WebSocket
+    auto-response. A broadcaster connecting with `&takeover=1` replaces an open
+    broadcaster socket whose last `ping` is older than 25 s (a half-open socket
+    of a host that is gone; `BROADCASTER_STALE_MS` overrides this for tests).
+    A broadcaster that never pinged (older clients) is never replaced, and
+    without `takeover=1` the 409 rule above is unchanged.
   - **Message validation**: Enforces a 64 KB message size limit, verifies valid
     JSON object payloads, and strictly validates `offer`, `answer`, `candidate`,
     and `viewerId` parameters before relaying.

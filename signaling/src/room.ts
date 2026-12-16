@@ -7,6 +7,13 @@
 // hibernation API on each event), so the object survives hibernation without
 // any stored data: the broadcaster is the socket tagged "broadcaster", viewers
 // are tagged "viewer", and each viewer's id rides in its socket attachment.
+//
+// Broadcaster liveness: clients that opt in send a `ping` text frame every
+// 10 s, answered `pong` by the runtime's WebSocket auto-response (without
+// waking the object). A broadcaster connecting with `takeover=1` replaces an
+// open broadcaster socket whose last ping is older than STALE_BROADCASTER_MS
+// (a half-open socket of a host that is gone); otherwise it gets 409 as
+// before. A socket that never pinged (an older client) is never replaced.
 
 import { DurableObject } from "cloudflare:workers";
 import { isAllowedOrigin, type Env } from "./index.ts";
@@ -15,6 +22,10 @@ interface Attachment {
   role: "broadcaster" | "viewer";
   viewerId?: string;
 }
+
+// An open broadcaster socket that has not pinged for this long may be
+// replaced by a `takeover=1` broadcaster. Clients ping every 10 s.
+const STALE_BROADCASTER_MS = 25 * 1000;
 
 // Close an orphaned room after this much inactivity without a broadcaster.
 const ORPHAN_IDLE_MS = 15 * 60 * 1000;
@@ -33,6 +44,9 @@ function isValidViewerId(id: unknown): id is string {
 export class Room extends DurableObject<Env> {
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
+    // Keep-alive of broadcasters, answered without waking the object; its
+    // timestamp tells a live broadcaster socket from a half-open one.
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
   }
 
   override async fetch(request: Request): Promise<Response> {
@@ -45,14 +59,16 @@ export class Room extends DurableObject<Env> {
       return new Response("Expected WebSocket", { status: 426 });
     }
 
-    const role =
-      new URL(request.url).searchParams.get("role") === "broadcaster"
-        ? "broadcaster"
-        : "viewer";
+    const params = new URL(request.url).searchParams;
+    const role = params.get("role") === "broadcaster" ? "broadcaster" : "viewer";
 
     if (role === "broadcaster") {
       const active = this.broadcaster();
-      if (active && active.readyState === WebSocket.OPEN) {
+      if (
+        active &&
+        active.readyState === WebSocket.OPEN &&
+        !(params.get("takeover") === "1" && this.isStale(active))
+      ) {
         return new Response("Broadcaster already connected", { status: 409 });
       }
       for (const old of this.ctx.getWebSockets("broadcaster")) {
@@ -210,6 +226,15 @@ export class Room extends DurableObject<Env> {
   }
 
   // --- helpers ---
+
+  // A broadcaster socket that pinged before but not for STALE_BROADCASTER_MS.
+  private isStale(ws: WebSocket): boolean {
+    const last = this.ctx.getWebSocketAutoResponseTimestamp(ws);
+    if (!last) return false;
+    const limit = Number(this.env.BROADCASTER_STALE_MS) || STALE_BROADCASTER_MS;
+    return Date.now() - last.getTime() > limit;
+  }
+
   private broadcaster(): WebSocket | undefined {
     return this.ctx
       .getWebSockets("broadcaster")

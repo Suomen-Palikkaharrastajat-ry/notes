@@ -548,6 +548,108 @@ async function testCollabDisabledSwitch(): Promise<void> {
   }
 }
 
+function openSocket(url: string): Promise<WebSocket | null> {
+  return new Promise((resolve) => {
+    const ws = new WebSocket(url);
+    let done = false;
+    const finish = (value: WebSocket | null) => {
+      if (done) return;
+      done = true;
+      resolve(value);
+    };
+    ws.onopen = () => finish(ws);
+    ws.onerror = () => finish(null);
+    ws.onclose = () => finish(null);
+    setTimeout(() => {
+      if (!done) {
+        try { ws.close(); } catch {}
+        finish(null);
+      }
+    }, 3000);
+  });
+}
+
+function nextMessage(ws: WebSocket, predicate: (data: string) => boolean, ms = 3000): Promise<string | null> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(null), ms);
+    ws.addEventListener("message", (event) => {
+      const data = String(event.data);
+      if (predicate(data)) {
+        clearTimeout(timer);
+        resolve(data);
+      }
+    });
+  });
+}
+
+async function testBroadcasterTakeover(): Promise<void> {
+  console.log("\n--- 8. Testing Broadcaster Takeover of a Stale Socket (takeover=1, ping/pong) ---");
+
+  // A worker whose broadcasters go stale after 1.5 s without a ping.
+  const url = "http://127.0.0.1:8790";
+  const wsUrl = "ws://127.0.0.1:8790";
+  const proc = spawn(
+    "npx",
+    ["wrangler", "dev", "--port", "8790", "--ip", "127.0.0.1", "--var", "BROADCASTER_STALE_MS:1500"],
+    { cwd: process.cwd(), stdio: "ignore", detached: false },
+  );
+  const sockets: WebSocket[] = [];
+  try {
+    assert(await waitForServer(url), "Worker with BROADCASTER_STALE_MS=1500 booted on port 8790");
+
+    const host = await openSocket(`${wsUrl}/room/TAKE1?role=broadcaster`);
+    assert(host !== null, "First broadcaster connected");
+    sockets.push(host!);
+    const pong = nextMessage(host!, (d) => d === "pong");
+    host!.send("ping");
+    assert((await pong) === "pong", "Keep-alive 'ping' is answered 'pong' by the auto-response");
+
+    const viewer = await openSocket(`${wsUrl}/room/TAKE1?role=viewer`);
+    assert(viewer !== null, "Viewer connected");
+    sockets.push(viewer!);
+
+    const early = await openSocket(`${wsUrl}/room/TAKE1?role=broadcaster&takeover=1`);
+    assert(early === null, "takeover=1 is refused (409) while the broadcaster pings");
+    const plain = await openSocket(`${wsUrl}/room/TAKE1?role=broadcaster`);
+    assert(plain === null, "A second broadcaster without takeover is refused (409)");
+
+    // The host stops pinging (a half-open socket): a takeover replaces it.
+    await new Promise((r) => setTimeout(r, 2500));
+    const replaced = new Promise<boolean>((resolve) => {
+      host!.addEventListener("close", () => resolve(true));
+      setTimeout(() => resolve(false), 3000);
+    });
+    const next = await openSocket(`${wsUrl}/room/TAKE1?role=broadcaster&takeover=1`);
+    assert(next !== null, "takeover=1 replaces a broadcaster silent for longer than the limit");
+    sockets.push(next!);
+    const join = await nextMessage(next!, (d) => d.includes("viewer_join"));
+    assert(join !== null, "The new broadcaster is offered the connected viewer");
+    assert(await replaced, "The stale broadcaster socket is closed");
+
+    // A broadcaster that never pinged (an older client) is never replaced.
+    const old = await openSocket(`${wsUrl}/room/TAKE2?role=broadcaster`);
+    assert(old !== null, "Older (non-pinging) broadcaster connected");
+    sockets.push(old!);
+    await new Promise((r) => setTimeout(r, 2500));
+    const steal = await openSocket(`${wsUrl}/room/TAKE2?role=broadcaster&takeover=1`);
+    assert(steal === null, "takeover=1 does not replace a broadcaster that never pinged");
+  } finally {
+    for (const ws of sockets) {
+      try { ws.close(); } catch {}
+    }
+    proc.kill("SIGTERM");
+  }
+}
+
+async function waitForServer(url: string): Promise<boolean> {
+  const start = Date.now();
+  while (Date.now() - start < 15000) {
+    if (await isServerUp(url)) return true;
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  return false;
+}
+
 async function isServerUp(url: string): Promise<boolean> {
   try {
     const res = await fetch(`${url}/turn-credentials`);
@@ -582,13 +684,20 @@ async function run(): Promise<void> {
 
   console.log("Starting Phase 2 Integration Tests against " + BASE_URL);
   try {
-    await testCorsAndValidation();
-    const { roomId, token } = await testRoomCreationAndAuth();
-    await testSyncAndAwareness(roomId, token);
-    await testPersistenceAndCompaction(roomId, token);
-    await testWebRtcSignalingRegression();
-    await testCapacityAndFrameLimits();
-    await testCollabDisabledSwitch();
+    // PHASE2_ONLY=takeover runs only the broadcaster takeover test (it needs
+    // no allowed Origin, unlike the CORS checks in step 1).
+    if (process.env.PHASE2_ONLY === "takeover") {
+      await testBroadcasterTakeover();
+    } else {
+      await testCorsAndValidation();
+      const { roomId, token } = await testRoomCreationAndAuth();
+      await testSyncAndAwareness(roomId, token);
+      await testPersistenceAndCompaction(roomId, token);
+      await testWebRtcSignalingRegression();
+      await testCapacityAndFrameLimits();
+      await testCollabDisabledSwitch();
+      await testBroadcasterTakeover();
+    }
 
     console.log(`\n========================================`);
     console.log(`ALL TESTS PASSED! (${passed} passed, ${failed} failed)`);

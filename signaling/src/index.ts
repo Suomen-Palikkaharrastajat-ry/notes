@@ -23,6 +23,9 @@ export interface Env {
   TURN_API_TOKEN?: string;
   // Optional comma- or whitespace-separated list of additional allowed origins.
   ALLOWED_ORIGINS?: string;
+  // Test override of how long a broadcaster may go without its keep-alive
+  // before a `takeover=1` broadcaster may replace it (ms; default 25000).
+  BROADCASTER_STALE_MS?: string;
 }
 
 // Minimal ICE-server shape (the DOM RTCIceServer type is unavailable in the
