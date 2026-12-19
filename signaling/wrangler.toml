@@ -24,6 +24,26 @@ class_name = "Room"
 name = "COLLAB_ROOMS"
 class_name = "CollabRoom"
 
+[[durable_objects.bindings]]
+name = "COMPETITIONS"
+class_name = "CompetitionRoom"
+
+[[durable_objects.bindings]]
+name = "COMPETITION_QUOTA"
+class_name = "CompetitionQuota"
+
+# Per-IP edge limits for competitions (Workers Rate Limiting; keyed by
+# CF-Connecting-IP). The create limit applies only without TOTP seeds.
+[[ratelimits]]
+name = "COMPETITION_CREATE_LIMITER"
+namespace_id = "2001"
+simple = { limit = 5, period = 60 }
+
+[[ratelimits]]
+name = "COMPETITION_WS_LIMITER"
+namespace_id = "2002"
+simple = { limit = 30, period = 60 }
+
 # SQLite-backed Durable Object class — the form required to use Durable Objects
 # on the Workers free plan. State here is in-memory only; SQLite is unused.
 [[migrations]]
@@ -33,3 +53,10 @@ new_sqlite_classes = ["Room"]
 [[migrations]]
 tag = "v2"
 new_sqlite_classes = ["CollabRoom"]
+
+# Brick Play competitions ("Kisa"): seats, settings, starter and final builds
+# persist in SQLite until purge (end + 7 days, or end + 2 h if nobody joined);
+# CompetitionQuota is the global create-quota / TOTP-lockout singleton.
+[[migrations]]
+tag = "v3"
+new_sqlite_classes = ["CompetitionRoom", "CompetitionQuota"]

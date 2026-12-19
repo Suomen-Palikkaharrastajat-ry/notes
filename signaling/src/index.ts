@@ -3,6 +3,18 @@
 
 import type { Room } from "./room.ts";
 import type { CollabRoom } from "./collab-room.ts";
+import type { CompetitionRoom } from "./competition-room.ts";
+import type { CompetitionQuota } from "./competition-quota.ts";
+import {
+  DEFAULT_DAILY_CREATES,
+  DEFAULT_MAX_ACTIVE,
+  MAX_CREATE_BODY,
+  normaliseRoomId,
+  parseLimit,
+  sha256Hex,
+  validateCreate,
+} from "./competition-logic.ts";
+import { parseTotpSeeds, verifyTotp } from "./totp.ts";
 import {
   DEFAULT_ALLOWED_ORIGINS,
   getAllowedOrigins as getOrigins,
@@ -12,11 +24,23 @@ import {
 
 export { Room } from "./room.ts";
 export { CollabRoom } from "./collab-room.ts";
+export { CompetitionRoom } from "./competition-room.ts";
+export { CompetitionQuota } from "./competition-quota.ts";
 export { DEFAULT_ALLOWED_ORIGINS, corsHeaders };
 
 export interface Env {
   ROOMS: DurableObjectNamespace<Room>;
   COLLAB_ROOMS: DurableObjectNamespace<CollabRoom>;
+  COMPETITIONS: DurableObjectNamespace<CompetitionRoom>;
+  COMPETITION_QUOTA: DurableObjectNamespace<CompetitionQuota>;
+  // Per-IP edge limits (Workers Rate Limiting); skipped when absent.
+  COMPETITION_CREATE_LIMITER?: RateLimit;
+  COMPETITION_WS_LIMITER?: RateLimit;
+  // Global create caps (only without TOTP seeds); defaults 30 / 10.
+  COMPETITION_DAILY_CREATES?: string;
+  COMPETITION_MAX_ACTIVE?: string;
+  // Organizer gate: comma-separated `label:BASE32SEED` (secret). Unset → open.
+  COMPETITION_TOTP_SEEDS?: string;
   COLLAB_ENABLED?: string;
   // Optional Cloudflare Realtime TURN credentials (set via `wrangler secret`).
   TURN_KEY_ID?: string;
@@ -177,6 +201,44 @@ export default {
       return env.COLLAB_ROOMS.get(id).fetch(request);
     }
 
+    // Competition creation: POST /competition/create (before the WS route).
+    if (url.pathname === "/competition/create") {
+      if (!isAllowedOrigin(origin, env)) {
+        return new Response("Forbidden origin", { status: 403 });
+      }
+      if (request.method !== "POST") {
+        const headers: Record<string, string> = {
+          Allow: "POST, OPTIONS",
+          Vary: "Origin",
+        };
+        if (origin) {
+          headers["Access-Control-Allow-Origin"] = origin;
+        }
+        return new Response("Method not allowed", { status: 405, headers });
+      }
+      return createCompetition(request, env, origin);
+    }
+
+    // Competition WebSocket: GET /competition/:roomId
+    const competition = url.pathname.match(/^\/competition\/([A-Za-z0-9]{4,16})$/);
+    if (competition) {
+      if (!isAllowedOrigin(origin, env)) {
+        return new Response("Forbidden origin", { status: 403 });
+      }
+      const roomId = normaliseRoomId(competition[1]);
+      if (!roomId) {
+        return new Response("Not found", { status: 404 });
+      }
+      if (
+        env.COMPETITION_WS_LIMITER &&
+        !(await env.COMPETITION_WS_LIMITER.limit({ key: clientIp(request) })).success
+      ) {
+        return competitionError("Too many connections", "rate_limited", 429, origin);
+      }
+      const id = env.COMPETITIONS.idFromName(roomId);
+      return env.COMPETITIONS.get(id).fetch(request);
+    }
+
     const room = url.pathname.match(/^\/room\/([A-Za-z0-9]{4,12})$/);
     if (room) {
       if (!isAllowedOrigin(origin, env)) {
@@ -189,6 +251,123 @@ export default {
     return new Response("Not found", { status: 404 });
   },
 };
+
+function competitionError(
+  error: string,
+  code: string,
+  status: number,
+  origin: string | null,
+): Response {
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+    Vary: "Origin",
+  };
+  if (origin) {
+    headers["Access-Control-Allow-Origin"] = origin;
+  }
+  return new Response(JSON.stringify({ error, code }), { status, headers });
+}
+
+function clientIp(request: Request): string {
+  return request.headers.get("CF-Connecting-IP") ?? "unknown";
+}
+
+async function createCompetition(
+  request: Request,
+  env: Env,
+  origin: string | null,
+): Promise<Response> {
+  const seeds = parseTotpSeeds(env.COMPETITION_TOTP_SEEDS);
+  if (!seeds.ok) {
+    console.error(`COMPETITION_TOTP_SEEDS is malformed: ${seeds.error}`);
+    return competitionError("Server misconfigured", "server_misconfigured", 500, origin);
+  }
+  const gated = seeds.seeds.length > 0;
+  const ip = clientIp(request);
+
+  // Without the TOTP gate, creation is capped per IP and globally (§13, §15).
+  if (
+    !gated &&
+    env.COMPETITION_CREATE_LIMITER &&
+    !(await env.COMPETITION_CREATE_LIMITER.limit({ key: ip })).success
+  ) {
+    return competitionError("Too many requests", "rate_limited", 429, origin);
+  }
+
+  const declared = Number(request.headers.get("Content-Length") ?? "0");
+  if (declared > MAX_CREATE_BODY) {
+    return competitionError("Body exceeds 48 KB", "bad_request", 400, origin);
+  }
+  const raw = await request.arrayBuffer();
+  if (raw.byteLength > MAX_CREATE_BODY) {
+    return competitionError("Body exceeds 48 KB", "bad_request", 400, origin);
+  }
+  let body: unknown;
+  try {
+    body = JSON.parse(new TextDecoder().decode(raw));
+  } catch {
+    return competitionError("Invalid JSON body", "bad_request", 400, origin);
+  }
+  const now = Date.now();
+  const result = validateCreate(body, now);
+  if (!result.ok) {
+    return competitionError(result.error, result.code, 400, origin);
+  }
+  const v = result.value;
+  const quota = env.COMPETITION_QUOTA.get(env.COMPETITION_QUOTA.idFromName("global"));
+
+  let createdBy: string | null = null;
+  if (gated) {
+    const ipHash = await sha256Hex(ip);
+    if (await quota.totpBlocked(ipHash, now)) {
+      return competitionError("Too many failed codes, try again later", "rate_limited", 429, origin);
+    }
+    const totp = (body as Record<string, unknown>).totp;
+    if (totp === undefined || totp === null || totp === "") {
+      return competitionError("Verification code required", "totp_required", 403, origin);
+    }
+    createdBy = typeof totp === "string" ? await verifyTotp(seeds.seeds, totp, now) : null;
+    if (createdBy === null) {
+      await quota.totpFailed(ipHash, now);
+      return competitionError("Invalid verification code", "totp_invalid", 403, origin);
+    }
+  } else {
+    const reserved = await quota.reserve(
+      v.roomId,
+      v.settings.endAt,
+      now,
+      parseLimit(env.COMPETITION_DAILY_CREATES, DEFAULT_DAILY_CREATES),
+      parseLimit(env.COMPETITION_MAX_ACTIVE, DEFAULT_MAX_ACTIVE),
+    );
+    if (!reserved.ok) {
+      return competitionError(reserved.error, reserved.code, 429, origin);
+    }
+  }
+
+  const headers = new Headers({ "Content-Type": "application/json" });
+  if (origin) headers.set("Origin", origin);
+  const doRequest = new Request(request.url, {
+    method: "POST",
+    headers,
+    body: JSON.stringify({
+      roomId: v.roomId,
+      hostKey: v.hostKey,
+      settings: {
+        maxParticipants: v.settings.maxParticipants,
+        startAt: v.settings.startAt,
+        buildMinutes: v.settings.buildMinutes,
+      },
+      starter: v.starter,
+      createdBy,
+    }),
+  });
+  const id = env.COMPETITIONS.idFromName(v.roomId);
+  const response = await env.COMPETITIONS.get(id).fetch(doRequest);
+  if (!gated && response.status !== 201) {
+    await quota.release(v.roomId);
+  }
+  return ensureCors(response, origin);
+}
 
 function isRecord(val: unknown): val is Record<string, unknown> {
   return typeof val === "object" && val !== null && !Array.isArray(val);

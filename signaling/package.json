@@ -7,8 +7,11 @@
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
-    "test": "node --test --experimental-strip-types scripts/test-cors.ts && node --experimental-strip-types scripts/test-phase2.ts",
-    "typecheck": "tsc --noEmit"
+    "test": "node --test --experimental-strip-types scripts/test-cors.ts scripts/test-brick-payload.ts scripts/test-competition-logic.ts scripts/test-totp.ts && node --experimental-strip-types scripts/test-competition.ts && node --experimental-strip-types scripts/test-phase2.ts",
+    "typecheck": "tsc --noEmit",
+    "test:unit": "node --test --experimental-strip-types scripts/test-cors.ts scripts/test-brick-payload.ts scripts/test-competition-logic.ts scripts/test-totp.ts",
+    "test:competition": "node --experimental-strip-types scripts/test-competition.ts",
+    "totp:new": "node --experimental-strip-types scripts/totp-new.ts"
   },
   "dependencies": {
     "lib0": "0.2.119",
