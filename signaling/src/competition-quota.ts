@@ -15,7 +15,8 @@ import {
   utcDayStart,
 } from "./competition-logic.ts";
 
-export type ReserveResult = { ok: true } | { ok: false; code: "quota_exceeded"; error: string };
+/** `fresh: false` → the id already holds a reservation (the create will 409); don't release it. */
+export type ReserveResult = { ok: true; fresh: boolean } | { ok: false; code: "quota_exceeded"; error: string };
 
 export class CompetitionQuota extends DurableObject<Env> {
   constructor(ctx: DurableObjectState, env: Env) {
@@ -41,6 +42,9 @@ export class CompetitionQuota extends DurableObject<Env> {
     const day = utcDayStart(now);
     // Forget rows that no longer count for either limit.
     this.ctx.storage.sql.exec("DELETE FROM creates WHERE created_at < ? AND end_at <= ?", day, now);
+    if (this.count("SELECT COUNT(*) AS n FROM creates WHERE room_id = ?", roomId) > 0) {
+      return { ok: true, fresh: false };
+    }
     const decision = decideQuota({
       createsToday: this.count("SELECT COUNT(*) AS n FROM creates WHERE created_at >= ?", day),
       active: this.count("SELECT COUNT(*) AS n FROM creates WHERE end_at > ?", now),
@@ -49,12 +53,12 @@ export class CompetitionQuota extends DurableObject<Env> {
     });
     if (!decision.ok) return decision;
     this.ctx.storage.sql.exec(
-      "INSERT OR REPLACE INTO creates (room_id, created_at, end_at) VALUES (?, ?, ?)",
+      "INSERT INTO creates (room_id, created_at, end_at) VALUES (?, ?, ?)",
       roomId,
       now,
       endAt,
     );
-    return { ok: true };
+    return { ok: true, fresh: true };
   }
 
   release(roomId: string): void {

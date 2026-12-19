@@ -317,6 +317,7 @@ async function createCompetition(
   const quota = env.COMPETITION_QUOTA.get(env.COMPETITION_QUOTA.idFromName("global"));
 
   let createdBy: string | null = null;
+  let reservedFresh = false;
   if (gated) {
     const ipHash = await sha256Hex(ip);
     if (await quota.totpBlocked(ipHash, now)) {
@@ -342,6 +343,7 @@ async function createCompetition(
     if (!reserved.ok) {
       return competitionError(reserved.error, reserved.code, 429, origin);
     }
+    reservedFresh = reserved.fresh;
   }
 
   const headers = new Headers({ "Content-Type": "application/json" });
@@ -363,7 +365,7 @@ async function createCompetition(
   });
   const id = env.COMPETITIONS.idFromName(v.roomId);
   const response = await env.COMPETITIONS.get(id).fetch(doRequest);
-  if (!gated && response.status !== 201) {
+  if (reservedFresh && response.status !== 201) {
     await quota.release(v.roomId);
   }
   return ensureCors(response, origin);
