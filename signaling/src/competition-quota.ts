@@ -1,16 +1,17 @@
 // Global singleton (`idFromName("global")`) guarding competition creation
 // (brick-play docs/plans/competition-mode.md §13–§14): at most N creations per
 // UTC day and M active competitions (created, not yet past endAt), plus the
-// exact per-IP failed-TOTP lockout. Called over DO RPC by the Worker and by
-// CompetitionRoom (when start_now/end_now move endAt). IPs are stored only as
-// SHA-256 hashes and expire after an hour.
+// per-IP failed-TOTP lockout. Called over DO RPC by the Worker and by
+// CompetitionRoom (when start_now/end_now move endAt). The lockout lives in
+// memory only (no SQLite writes a spray could burn; lost on eviction): each
+// `totpAttempt` checks and pre-charges in one synchronous call — DO RPC calls
+// run one at a time — and a correct code is refunded with `totpRefund`.
 
 import { DurableObject } from "cloudflare:workers";
 import type { Env } from "./index.ts";
 import {
-  TOTP_FAILURE_WINDOW_MS,
+  AttemptLedger,
   TOTP_GLOBAL_WARN,
-  TOTP_MAX_FAILURES,
   decideQuota,
   utcDayStart,
 } from "./competition-logic.ts";
@@ -27,8 +28,6 @@ export class CompetitionQuota extends DurableObject<Env> {
         created_at INTEGER NOT NULL,
         end_at INTEGER NOT NULL
       );
-      CREATE TABLE IF NOT EXISTS totp_failures (ip_hash TEXT NOT NULL, at INTEGER NOT NULL);
-      CREATE INDEX IF NOT EXISTS totp_failures_ip ON totp_failures (ip_hash, at);
     `);
   }
 
@@ -71,25 +70,27 @@ export class CompetitionQuota extends DurableObject<Env> {
   }
 
   /** Whether this IP has ≥ TOTP_MAX_FAILURES failed codes in the last hour. */
-  totpBlocked(ipHash: string, now: number): boolean {
-    this.ctx.storage.sql.exec("DELETE FROM totp_failures WHERE at <= ?", now - TOTP_FAILURE_WINDOW_MS);
-    return (
-      this.count(
-        "SELECT COUNT(*) AS n FROM totp_failures WHERE ip_hash = ? AND at > ?",
-        ipHash,
-        now - TOTP_FAILURE_WINDOW_MS,
-      ) >= TOTP_MAX_FAILURES
-    );
+  private readonly totp = new AttemptLedger();
+  private lastWarnAt = 0;
+
+  /** Read-only: whether this key is locked out (used when no code was sent). */
+  totpBlocked(key: string, now: number): boolean {
+    return this.totp.blocked(key, now);
   }
 
-  totpFailed(ipHash: string, now: number): void {
-    this.ctx.storage.sql.exec("INSERT INTO totp_failures (ip_hash, at) VALUES (?, ?)", ipHash, now);
-    const global = this.count(
-      "SELECT COUNT(*) AS n FROM totp_failures WHERE at > ?",
-      now - TOTP_FAILURE_WINDOW_MS,
-    );
-    if (global > TOTP_GLOBAL_WARN) {
+  /** Check and pre-charge one TOTP attempt for `key` (an IP or IPv6 /64). */
+  totpAttempt(key: string, now: number): { ok: true; at: number } | { ok: false } {
+    const result = this.totp.attempt(key, now);
+    const global = this.totp.globalCount(now);
+    if (global > TOTP_GLOBAL_WARN && now - this.lastWarnAt > 10 * 60 * 1000) {
+      this.lastWarnAt = now;
       console.warn(`competition TOTP: ${global} failed codes in the last hour (all IPs)`);
     }
+    return result;
+  }
+
+  /** The code was correct: return the pre-charged attempt. */
+  totpRefund(key: string, at: number): void {
+    this.totp.refund(key, at);
   }
 }

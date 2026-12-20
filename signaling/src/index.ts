@@ -9,9 +9,9 @@ import {
   DEFAULT_DAILY_CREATES,
   DEFAULT_MAX_ACTIVE,
   MAX_CREATE_BODY,
+  limiterKey,
   normaliseRoomId,
   parseLimit,
-  sha256Hex,
   validateCreate,
 } from "./competition-logic.ts";
 import { parseTotpSeeds, verifyTotp } from "./totp.ts";
@@ -268,8 +268,9 @@ function competitionError(
   return new Response(JSON.stringify({ error, code }), { status, headers });
 }
 
+/** Per-IP limiter key: the client IP, IPv6 truncated to its /64. */
 function clientIp(request: Request): string {
-  return request.headers.get("CF-Connecting-IP") ?? "unknown";
+  return limiterKey(request.headers.get("CF-Connecting-IP"));
 }
 
 async function createCompetition(
@@ -319,19 +320,24 @@ async function createCompetition(
   let createdBy: string | null = null;
   let reservedFresh = false;
   if (gated) {
-    const ipHash = await sha256Hex(ip);
-    if (await quota.totpBlocked(ipHash, now)) {
-      return competitionError("Too many failed codes, try again later", "rate_limited", 429, origin);
-    }
     const totp = (body as Record<string, unknown>).totp;
     if (totp === undefined || totp === null || totp === "") {
+      if (await quota.totpBlocked(ip, now)) {
+        return competitionError("Too many failed codes, try again later", "rate_limited", 429, origin);
+      }
       return competitionError("Verification code required", "totp_required", 403, origin);
+    }
+    // One synchronous check-and-charge (CR-1): parallel requests from one IP
+    // can't all pass; a correct code is refunded below.
+    const attempt = await quota.totpAttempt(ip, now);
+    if (!attempt.ok) {
+      return competitionError("Too many failed codes, try again later", "rate_limited", 429, origin);
     }
     createdBy = typeof totp === "string" ? await verifyTotp(seeds.seeds, totp, now) : null;
     if (createdBy === null) {
-      await quota.totpFailed(ipHash, now);
       return competitionError("Invalid verification code", "totp_invalid", 403, origin);
     }
+    await quota.totpRefund(ip, attempt.at);
   } else {
     const reserved = await quota.reserve(
       v.roomId,

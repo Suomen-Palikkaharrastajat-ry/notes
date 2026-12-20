@@ -115,10 +115,11 @@ Checks, in order: origin (`403`), method (`405`), TOTP secret well-formed (`500
 server_misconfigured`), per-IP create limit *(only without TOTP)*, body ≤ 48 KB,
 JSON, fields (`400 bad_request`: roomId `^[A-Za-z0-9]{4,16}$` not `CREATE`,
 hostKey `^[A-Za-z0-9_-]{22,64}$`, maxParticipants 1–50, buildMinutes 1–240,
-`now − 60 s ≤ startAt ≤ now + 7 days`), starter (`400 bad_starter`: must decode;
-free mode → kind `free`; puzzle with a kit block → kind `set`; puzzle without a
-kit, a set starter that violates its own kit, or glued yaw rotations are
-refused), then either the TOTP gate (`403 totp_required` / `403 totp_invalid` /
+`now − 15 min ≤ startAt ≤ now + 7 days`; a past `startAt` — a slow host
+clock — is stored as `now`), starter (`400 bad_starter`: must decode; free mode
+→ kind `free`; puzzle with a kit block → kind `set`; refused: puzzle without a
+kit block, a set starter with an empty kit or a kit count of 0, one that
+violates its own kit, or one with glued yaw rotations), then either the TOTP gate (`403 totp_required` / `403 totp_invalid` /
 `429 rate_limited`) or the global quota (`429 quota_exceeded`), and finally
 `409 {"code":"exists"}` if the id is taken.
 
@@ -210,19 +211,23 @@ CREATE TABLE seats (seat INTEGER PRIMARY KEY, token_hash TEXT NOT NULL UNIQUE,
 | 5 creates / 60 s per IP | `COMPETITION_CREATE_LIMITER` (Workers Rate Limiting) | **only without TOTP seeds** | `429 rate_limited` |
 | 30 WebSocket upgrades / 60 s per IP | `COMPETITION_WS_LIMITER` | always | `429 rate_limited` (before the upgrade) |
 | 30 creates per UTC day, 10 active competitions | `CompetitionQuota` (`COMPETITION_DAILY_CREATES`, `COMPETITION_MAX_ACTIVE`) | **only without TOTP seeds** | `429 quota_exceeded` |
-| 5 failed TOTP codes per IP per rolling hour | `CompetitionQuota` | with TOTP seeds | `429 rate_limited` (checked before the code) |
+| 5 failed TOTP codes per IP per rolling hour | `CompetitionQuota` (in memory) | with TOTP seeds | `429 rate_limited` (checked before the code) |
 | 10 msg/s burst, 60 msg / 10 s sustained | `CompetitionRoom`, per socket | always | `error rate_limited` + close `4029` |
 | 5 `join` + `host_auth` attempts | per socket | always | `error rate_limited` + close `4029` |
 | 3 messages while pending (not joined/spectating) | per socket | always | `error rate_limited` + close `4029` |
 
-- The IP is `CF-Connecting-IP` (`"unknown"` if absent). The edge limits are
-  skipped when their bindings are absent; local `wrangler dev` simulates them.
+- The per-IP key is `CF-Connecting-IP` (`"unknown"` if absent); IPv6 addresses
+  are keyed by their /64 (one host controls a whole /64), IPv4-mapped IPv6 as
+  the IPv4 address. The edge limits are skipped when their bindings are absent; local `wrangler dev` simulates them.
 - "Active" = created and not yet past `endAt`; `start_now`/`end_now` update the
   quota's end time, so ending a competition frees its slot. A create that fails
   after reserving (e.g. `409`) releases its reservation.
 - Ping auto-responses don't count against the socket budget.
-- The quota stores IPs only as SHA-256 hashes; failure rows expire after an hour.
-  More than 50 failed codes per hour across all IPs is logged
+- The TOTP lockout lives in the quota object's memory, not in SQLite (a spray
+  from many IPs can't burn the account's rows-written quota; an eviction resets
+  it). Each code costs one attempt, charged *before* the code is checked in a
+  single synchronous call, so parallel requests can't overrun the limit; a
+  correct code is refunded. More than 50 failed codes per hour across all IPs is logged
   (`console.warn`, visible in `npx wrangler tail`); there is no global lockout.
 
 ---
@@ -326,8 +331,8 @@ That seed is the RFC 6238 test seed — use it only locally.
   of drift); turn on automatic time on the phone. Also check the app entry is
   TOTP/SHA-1/6 digits/30 s and matches the seed that is in the secret.
 - **`429 rate_limited` on create** (with TOTP): 5 wrong codes from that IP in
-  the last hour. Wait for the oldest failure to age out (rolling hour). Other IPs
-  are unaffected.
+  the last hour (for IPv6: from that /64). Wait for the oldest failure to age
+  out (rolling hour). Other IPs are unaffected.
 - **`500 server_misconfigured`**: the secret doesn't parse — a missing `:`,
   a label with capitals or spaces, a duplicate label, a seed that isn't base32 or
   is shorter than 16 bytes, or a trailing comma. `npx wrangler tail` shows the
@@ -454,9 +459,8 @@ npm test                   # unit, competition integration, then the phase 2 sui
   distinct `CF-Connecting-IP` per client. `COMPETITION_BASE_URL=http://host:port`
   runs only the main suite against a running Worker. Takes ~30 s.
 - `scripts/test-phase2.ts` — collab and `Room` integration tests on port 8788
-  (`BASE_URL` overrides). Its CORS step sends `Origin: http://localhost:5173`,
-  which the default allowlist no longer contains, so it currently fails at its
-  first check unless the Worker under test allows that origin.
+  (`BASE_URL` overrides; also spawns 8789 and 8790). Its CORS checks use an
+  origin from the default allowlist, so it needs a Worker with the defaults.
 
 ---
 

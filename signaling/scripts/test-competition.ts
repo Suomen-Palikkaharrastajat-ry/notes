@@ -232,7 +232,7 @@ async function testCreate(base: string): Promise<void> {
   check(ok.status === 201, `create returns 201 (got ${ok.status} ${JSON.stringify(ok.json)})`);
   check(ok.json.ok === true && ok.json.roomId === ok.roomId && ok.json.kind === "free", "201 body has ok, roomId, kind");
   check(
-    ok.json.settings.maxParticipants === 20 && ok.json.settings.startAt === startAt && ok.json.settings.endAt === startAt + 15 * 60000 && ok.json.settings.buildMinutes === 15,
+    ok.json.settings.maxParticipants === 20 && ok.json.settings.startAt >= startAt && ok.json.settings.startAt <= Date.now() && ok.json.settings.endAt === ok.json.settings.startAt + 15 * 60000 && ok.json.settings.buildMinutes === 15,
     "201 settings carry endAt = startAt + buildMinutes",
   );
   check(typeof ok.json.now === "number", "201 carries server now");
@@ -253,6 +253,15 @@ async function testCreate(base: string): Promise<void> {
   check(badStarter.status === 400 && badStarter.json.code === "bad_starter", "undecodable starter → 400 bad_starter");
   const noKit = await create(base, { starter: b64({ mode: "puzzle", glued: GLUED }) });
   check(noKit.json.code === "bad_starter", "puzzle starter without kit → 400 bad_starter");
+  const emptyKit = await create(base, { starter: b64({ mode: "puzzle", kit: [], glued: GLUED }) });
+  check(emptyKit.status === 400 && emptyKit.json.code === "bad_starter", "set starter with an empty kit → 400 bad_starter (CR-7)");
+  const before = Date.now();
+  const slow = await create(base, { startAt: before - 10 * 60_000, minutes: 5 });
+  check(
+    slow.status === 201 && slow.json.settings.startAt >= before - 1000 && slow.json.settings.endAt === slow.json.settings.startAt + 5 * 60_000,
+    "startAt 10 min in the past (slow host clock) → 201, clamped to now (CR-6)",
+  );
+  check((await create(base, { startAt: Date.now() - 16 * 60_000 })).json.code === "bad_request", "startAt > 15 min in the past → 400");
   const big = await rawPost(base, JSON.stringify({ pad: "x".repeat(49 * 1024) }));
   check(big.status === 400 && big.json.code === "bad_request", "body > 48 KB → 400 bad_request");
 
@@ -276,6 +285,17 @@ async function testCreate(base: string): Promise<void> {
   for (let i = 0; i < 6; i++) codes.push((await create(base, { ip })).status);
   const last = await create(base, { ip });
   check(codes.slice(0, 5).every((c) => c === 201) && last.status === 429 && last.json.code === "rate_limited", `6+ creates/min from one IP → 429 rate_limited (got ${codes.join(",")},${last.status})`);
+
+  // CR-5: an IPv6 /64 is one key.
+  const net = `2001:db8:${ipCounter++ & 0xffff}:7`;
+  const v6: number[] = [];
+  for (let i = 1; i <= 5; i++) v6.push((await create(base, { ip: `${net}::${i}` })).status);
+  const sameNet = await create(base, { ip: `${net}:ffff:ffff:ffff:ffff` });
+  const otherNet = await create(base, { ip: `2001:db8:${ipCounter++ & 0xffff}:8::1` });
+  check(
+    v6.every((c) => c === 201) && sameNet.status === 429 && otherNet.status === 201,
+    `IPv6 addresses of one /64 share the create limit; another /64 doesn't (${v6.join(",")},${sameNet.status},${otherNet.status})`,
+  );
 }
 
 async function testUnknownRoom(base: string): Promise<void> {
@@ -597,6 +617,23 @@ async function testTotp(base: string): Promise<void> {
   const statuses: number[] = [];
   for (let i = 0; i < 7; i++) statuses.push((await create(base, { ip, totp: bob })).status);
   check(statuses.every((s) => s === 201), `with TOTP the quota (1 active, 1/day) and per-IP create limit are bypassed (${statuses.join(",")})`);
+
+  // CR-1: a parallel burst from one IP can't exceed 5 attempts.
+  const burstIp = freshIp();
+  const burstCode = await wrongCode();
+  const burst = await Promise.all(Array.from({ length: 12 }, () => create(base, { ip: burstIp, totp: burstCode })));
+  const invalid = burst.filter((r) => r.json.code === "totp_invalid").length;
+  const limited = burst.filter((r) => r.status === 429 && r.json.code === "rate_limited").length;
+  check(invalid === 5 && limited === 7, `12 parallel wrong codes from one IP → 5 totp_invalid + 7 rate_limited (got ${invalid} + ${limited})`);
+  const afterBurst = await create(base, { ip: burstIp, totp: await totpAt(base32Decode(RFC_SEED_B32)!, Date.now()) });
+  check(afterBurst.status === 429, "after the burst even a valid code from that IP → 429");
+  const missingLocked = await create(base, { ip: burstIp });
+  check(missingLocked.status === 429 && missingLocked.json.code === "rate_limited", "a locked IP without a code → 429 too");
+  // Correct codes are refunded: many valid creates from one IP never lock it.
+  const goodIp = freshIp();
+  const goods: number[] = [];
+  for (let i = 0; i < 7; i++) goods.push((await create(base, { ip: goodIp, totp: await totpAt(base32Decode(RFC_SEED_B32)!, Date.now()) })).status);
+  check(goods.every((c) => c === 201), `7 correct codes from one IP all succeed (attempts refunded) (${goods.join(",")})`);
 
   const attacker = freshIp();
   for (let i = 0; i < 5; i++) {

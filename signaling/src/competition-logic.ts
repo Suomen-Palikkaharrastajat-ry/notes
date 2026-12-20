@@ -26,7 +26,8 @@ export const GRACE_MS = 5000;
 export const PURGE_AFTER_MS = 7 * 24 * 3600 * 1000;
 export const FLUSH_DELAY_MS = 3000;
 export const COUNTS_INTERVAL_MS = 1000;
-export const START_PAST_SLACK_MS = 60 * 1000;
+/** A host clock this far behind is still accepted; startAt is clamped to now (CR-6). */
+export const START_PAST_SLACK_MS = 15 * 60 * 1000;
 export const START_FUTURE_MAX_MS = 7 * 24 * 3600 * 1000;
 /** Purge delay of a competition nobody ever joined (§13). */
 export const PURGE_UNUSED_AFTER_MS = 2 * 3600 * 1000;
@@ -149,7 +150,7 @@ export function validateCreate(body: unknown, now: number): CreateResult {
     return bad(`settings.buildMinutes must be an integer 1–${MAX_BUILD_MINUTES}`);
   }
   if (!isIntIn(s.startAt, now - START_PAST_SLACK_MS, now + START_FUTURE_MAX_MS)) {
-    return bad("settings.startAt must be an integer between now − 60 s and now + 7 days");
+    return bad("settings.startAt must be an integer between now − 15 min and now + 7 days");
   }
   if (typeof body.starter !== "string" || body.starter.length > MAX_MODEL_B64) {
     return bad(`starter must be base64 of at most ${MAX_MODEL_B64} characters`);
@@ -165,6 +166,14 @@ export function validateCreate(body: unknown, now: number): CreateResult {
   else if (decoded.kit !== null) kind = "set";
   else return { ok: false, code: "bad_starter", error: "puzzle starter without a kit block" };
   if (kind === "set") {
+    // An empty kit opens as a fully glued fixed model (nobody can build), and a
+    // count of 0 comes back as 1 from the Elm encoder (clamp 1 255) → kit_changed.
+    if (decoded.kit!.length === 0) {
+      return { ok: false, code: "bad_starter", error: "set starter has an empty kit" };
+    }
+    if (decoded.kit!.some((k) => k.count === 0)) {
+      return { ok: false, code: "bad_starter", error: "set starter has a kit count of 0" };
+    }
     // HashPayload.encode never writes yaw, so no client could ever resubmit
     // a glued yaw placement unchanged (§4.2 rule 3 compares the mode exactly).
     if (hasGluedYaw(decoded)) {
@@ -177,7 +186,7 @@ export function validateCreate(body: unknown, now: number): CreateResult {
       return { ok: false, code: "bad_starter", error: `starter violates its own kit (${self.reason})` };
     }
   }
-  const startAt = s.startAt as number;
+  const startAt = Math.max(s.startAt as number, now);
   const buildMinutes = s.buildMinutes as number;
   return {
     ok: true,
@@ -195,6 +204,46 @@ export function validateCreate(body: unknown, now: number): CreateResult {
       decodedStarter: decoded,
     },
   };
+}
+
+// ── Limiter keys (CR-5) ───────────────────────────────────────────────────────
+
+/** Expand an IPv6 address to 8 hextets; null if it isn't one. */
+function ipv6Hextets(ip: string): number[] | null {
+  let addr = ip.toLowerCase().split("%")[0];
+  // Embedded IPv4 tail (e.g. ::ffff:1.2.3.4) → two hextets.
+  const v4 = addr.match(/^(.*:)(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (v4) {
+    const o = v4.slice(2).map(Number);
+    if (o.some((n) => n > 255)) return null;
+    addr = `${v4[1]}${((o[0] << 8) | o[1]).toString(16)}:${((o[2] << 8) | o[3]).toString(16)}`;
+  }
+  const halves = addr.split("::");
+  if (halves.length > 2) return null;
+  const parse = (part: string) => (part === "" ? [] : part.split(":"));
+  const head = parse(halves[0]);
+  const tail = halves.length === 2 ? parse(halves[1]) : [];
+  const missing = 8 - head.length - tail.length;
+  if (halves.length === 2 ? missing < 1 : missing !== 0) return null;
+  const groups = [...head, ...Array(halves.length === 2 ? missing : 0).fill("0"), ...tail];
+  if (groups.some((g) => !/^[0-9a-f]{1,4}$/.test(g))) return null;
+  return groups.map((g) => parseInt(g, 16));
+}
+
+/**
+ * The per-IP limiter key: IPv4 as is, IPv6 truncated to its /64 (one host
+ * controls a whole /64), IPv4-mapped IPv6 as the IPv4 address.
+ */
+export function limiterKey(ip: string | null | undefined): string {
+  const raw = (ip ?? "").trim();
+  if (raw === "") return "unknown";
+  if (!raw.includes(":")) return raw;
+  const h = ipv6Hextets(raw);
+  if (!h) return raw;
+  if (h.slice(0, 5).every((x) => x === 0) && h[5] === 0xffff) {
+    return `${h[6] >> 8}.${h[6] & 255}.${h[7] >> 8}.${h[7] & 255}`;
+  }
+  return h.slice(0, 4).map((x) => x.toString(16)).join(":") + "::/64";
 }
 
 // ── Names, phases, throttles, alarms ──────────────────────────────────────────
@@ -330,6 +379,70 @@ export function decideQuota(args: {
     return { ok: false, code: "quota_exceeded", error: "Too many active competitions" };
   }
   return { ok: true };
+}
+
+// ── TOTP attempt ledger (CR-1) ───────────────────────────────────────────────────
+
+/**
+ * In-memory per-key TOTP attempts over a rolling window. `attempt` checks and
+ * pre-charges in one synchronous step, so parallel requests can't all pass the
+ * check; a correct code is refunded. Losing it on eviction is acceptable.
+ */
+export class AttemptLedger {
+  private readonly byKey = new Map<string, number[]>();
+  private all: number[] = [];
+  private readonly max: number;
+  private readonly windowMs: number;
+
+  constructor(max = TOTP_MAX_FAILURES, windowMs = TOTP_FAILURE_WINDOW_MS) {
+    this.max = max;
+    this.windowMs = windowMs;
+  }
+
+  private live(key: string, now: number): number[] {
+    const list = (this.byKey.get(key) ?? []).filter((t) => t > now - this.windowMs);
+    if (list.length > 0) this.byKey.set(key, list);
+    else this.byKey.delete(key);
+    return list;
+  }
+
+  private sweep(now: number): void {
+    this.all = this.all.filter((t) => t > now - this.windowMs);
+    if (this.byKey.size > 10000) for (const key of [...this.byKey.keys()]) this.live(key, now);
+  }
+
+  blocked(key: string, now: number): boolean {
+    return this.live(key, now).length >= this.max;
+  }
+
+  /** Pre-charge one attempt; `{ ok: false }` when the key is locked out. */
+  attempt(key: string, now: number): { ok: true; at: number } | { ok: false } {
+    this.sweep(now);
+    const list = this.live(key, now);
+    if (list.length >= this.max) return { ok: false };
+    list.push(now);
+    this.byKey.set(key, list);
+    this.all.push(now);
+    return { ok: true, at: now };
+  }
+
+  /** Undo the charge of a successful attempt. */
+  refund(key: string, at: number): void {
+    const list = this.byKey.get(key);
+    const i = list ? list.indexOf(at) : -1;
+    if (list && i >= 0) {
+      list.splice(i, 1);
+      if (list.length === 0) this.byKey.delete(key);
+    }
+    const j = this.all.indexOf(at);
+    if (j >= 0) this.all.splice(j, 1);
+  }
+
+  /** Charged (failed or in-flight) attempts across all keys in the window. */
+  globalCount(now: number): number {
+    this.sweep(now);
+    return this.all.length;
+  }
 }
 
 // ── Client messages ───────────────────────────────────────────────────────────

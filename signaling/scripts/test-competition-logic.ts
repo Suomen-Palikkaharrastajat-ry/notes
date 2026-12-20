@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 
 import { bytesToBase64 } from "../src/brick-payload.ts";
 import {
+  AttemptLedger,
   GRACE_MS,
   MAX_FRAME,
   MAX_MODEL_B64,
@@ -16,6 +17,7 @@ import {
   constantTimeEqual,
   decideJoin,
   decideQuota,
+  limiterKey,
   newBudget,
   nextAlarm,
   normaliseRoomId,
@@ -79,14 +81,24 @@ test("validateCreate: bounds", () => {
   assert.equal(code(validateCreate(body({}, { buildMinutes: 0 }), NOW)), "bad_request");
   assert.equal(code(validateCreate(body({}, { buildMinutes: 241 }), NOW)), "bad_request");
   assert.equal(code(validateCreate(body({}, { buildMinutes: 240 }), NOW)), "ok");
-  assert.equal(code(validateCreate(body({}, { startAt: NOW - 60_000 }), NOW)), "ok");
-  assert.equal(code(validateCreate(body({}, { startAt: NOW - 60_001 }), NOW)), "bad_request");
+  assert.equal(code(validateCreate(body({}, { startAt: NOW - 15 * 60_000 }), NOW)), "ok");
+  assert.equal(code(validateCreate(body({}, { startAt: NOW - 15 * 60_000 - 1 }), NOW)), "bad_request");
   assert.equal(code(validateCreate(body({}, { startAt: NOW + 7 * 86400_000 }), NOW)), "ok");
   assert.equal(code(validateCreate(body({}, { startAt: NOW + 7 * 86400_000 + 1 }), NOW)), "bad_request");
   assert.equal(code(validateCreate(body({}, { startAt: "soon" }), NOW)), "bad_request");
   assert.equal(code(validateCreate(body({ settings: null }), NOW)), "bad_request");
   assert.equal(code(validateCreate(null, NOW)), "bad_request");
   assert.equal(code(validateCreate([], NOW)), "bad_request");
+});
+
+test("validateCreate: a past startAt (slow host clock) is clamped to now (CR-6)", () => {
+  const r = validateCreate(body({}, { startAt: NOW - 10 * 60_000, buildMinutes: 15 }), NOW);
+  assert.ok(r.ok);
+  assert.equal(r.value.settings.startAt, NOW);
+  assert.equal(r.value.settings.endAt, NOW + 15 * 60_000);
+  const future = validateCreate(body({}, { startAt: NOW + 5000 }), NOW);
+  assert.ok(future.ok);
+  assert.equal(future.value.settings.startAt, NOW + 5000);
 });
 
 test("validateCreate: ids and keys", () => {
@@ -118,6 +130,12 @@ test("validateCreate: starters", () => {
     encodePayload({ mode: "puzzle", kit: [], glued: [{ part: "3001.dat", color: 4, rot: { mode: 1, base: 0, yaw: 4500 }, x: 0, y: 0, z: 0 }] }),
   );
   assert.equal(code(validateCreate(body({ starter: gluedYaw }), NOW)), "bad_starter");
+  // CR-7: an empty kit (fixed model) or a 0 count can never be played.
+  const emptyKit = bytesToBase64(encodePayload({ mode: "puzzle", kit: [], glued: [{ part: "3811.dat", color: 2, x: 0, y: 0, z: 0 }] }));
+  assert.equal(code(validateCreate(body({ starter: emptyKit }), NOW)), "bad_starter");
+  const zero = Array.from(encodePayload({ mode: "puzzle", kit: [{ part: "3001.dat", color: 4, count: 1 }] }));
+  zero[zero.length - 1] = 0; // the test encoder clamps like Elm; patch the count byte
+  assert.equal(code(validateCreate(body({ starter: bytesToBase64(Uint8Array.from(zero)) }), NOW)), "bad_starter");
   // Free starters may contain anything well-formed, yaw included.
   const freeYaw = bytesToBase64(
     encodePayload({ mode: "free", glued: [{ part: "3001.dat", color: 4, rot: { mode: 1, base: 0, yaw: 4500 }, x: 0, y: 0, z: 0 }] }),
@@ -318,4 +336,40 @@ test("quota helpers", () => {
   assert.equal(parseLimit("5", 30), 5);
   assert.equal(parseLimit("0", 30), 30);
   assert.equal(parseLimit("x", 30), 30);
+});
+
+test("limiterKey: IPv4 as is, IPv6 by /64 (CR-5)", () => {
+  assert.equal(limiterKey("203.0.113.7"), "203.0.113.7");
+  assert.equal(limiterKey(null), "unknown");
+  assert.equal(limiterKey(""), "unknown");
+  assert.equal(limiterKey("2001:db8:1:2:aaaa:bbbb:cccc:dddd"), "2001:db8:1:2::/64");
+  assert.equal(limiterKey("2001:DB8:1:2::1"), "2001:db8:1:2::/64");
+  assert.equal(limiterKey("2001:db8:0001:0002::99"), "2001:db8:1:2::/64");
+  assert.notEqual(limiterKey("2001:db8:1:3::1"), limiterKey("2001:db8:1:2::1"));
+  assert.equal(limiterKey("::1"), "0:0:0:0::/64");
+  assert.equal(limiterKey("2001:db8::"), "2001:db8:0:0::/64");
+  assert.equal(limiterKey("fe80::1%eth0"), "fe80:0:0:0::/64");
+  assert.equal(limiterKey("::ffff:198.51.100.4"), "198.51.100.4");
+  assert.equal(limiterKey("2001:db8:1:2:3:4:192.0.2.1"), "2001:db8:1:2::/64");
+  assert.equal(limiterKey("not:an:ip::x::y"), "not:an:ip::x::y"); // unparsable → as is
+});
+
+test("AttemptLedger: atomic pre-charge, refund, rolling window (CR-1)", () => {
+  const l = new AttemptLedger(5, 3600_000);
+  const results = Array.from({ length: 8 }, () => l.attempt("ip", 1000));
+  assert.equal(results.filter((r) => r.ok).length, 5, "a burst at one instant is capped at 5");
+  assert.ok(l.blocked("ip", 1000));
+  assert.ok(!l.blocked("other", 1000));
+  assert.equal(l.globalCount(1000), 5);
+  // A refund (correct code) frees one slot.
+  const ok = results[0];
+  assert.ok(ok.ok);
+  l.refund("ip", ok.at);
+  assert.ok(!l.blocked("ip", 1000));
+  assert.ok(l.attempt("ip", 2000).ok);
+  assert.ok(!l.attempt("ip", 2000).ok);
+  // The window rolls: entries older than an hour expire.
+  assert.ok(l.blocked("ip", 3600_999));
+  assert.ok(!l.blocked("ip", 3601_001));
+  assert.equal(l.globalCount(3602_001), 0);
 });
