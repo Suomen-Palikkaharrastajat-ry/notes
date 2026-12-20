@@ -32,6 +32,8 @@ export const START_FUTURE_MAX_MS = 7 * 24 * 3600 * 1000;
 /** Purge delay of a competition nobody ever joined (§13). */
 export const PURGE_UNUSED_AFTER_MS = 2 * 3600 * 1000;
 export const MAX_NAME_LENGTH = 24;
+/** Set by the Worker on the create request it forwards to the room after its checks. */
+export const INTERNAL_CREATE_HEADER = "X-Competition-Create";
 
 export const ROOM_ID_RE = /^[A-Za-z0-9]{4,16}$/;
 export const SECRET_RE = /^[A-Za-z0-9_-]{22,64}$/;

@@ -307,6 +307,29 @@ async function testUnknownRoom(base: string): Promise<void> {
   check((await c.closeCode()) === 4004, "unknown room closes 4004");
 }
 
+async function testNoCreateViaRoomRoute(base: string): Promise<void> {
+  console.log("\n--- 2b. The room route never creates (only /competition/create, behind its gates) ---");
+  const id = roomId();
+  const body = JSON.stringify({
+    roomId: id,
+    hostKey: token(),
+    settings: { maxParticipants: 5, startAt: Date.now(), buildMinutes: 5 },
+    starter: FREE_EMPTY,
+    createdBy: "forged",
+  });
+  for (const extra of [{}, { "X-Competition-Create": "1" }]) {
+    const res = await fetch(`${base}/competition/${id}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "CF-Connecting-IP": freshIp(), ...extra },
+      body,
+    });
+    await res.text();
+    check(res.status === 405, `POST /competition/:id${Object.keys(extra).length ? " (with the internal header)" : ""} → 405 (got ${res.status})`);
+  }
+  const c = await open(base, id);
+  check((await c.next("error")).code === "not_found", "…and the room still doesn't exist");
+}
+
 async function testSeatsAndSpectators(base: string): Promise<void> {
   console.log("\n--- 3–9. Seats, spectators, throttling, host, end, persistence ---");
   const created = await create(base, { max: 2, minutes: 10 });
@@ -740,6 +763,7 @@ async function run(): Promise<void> {
     console.log(`Competition integration tests against ${main.base}`);
     await testCreate(main.base);
     await testUnknownRoom(main.base);
+    await testNoCreateViaRoomRoute(main.base);
     await testSeatsAndSpectators(main.base);
     await testSetCompetition(main.base);
     await testFreeAndFrames(main.base);

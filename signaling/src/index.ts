@@ -8,6 +8,7 @@ import type { CompetitionQuota } from "./competition-quota.ts";
 import {
   DEFAULT_DAILY_CREATES,
   DEFAULT_MAX_ACTIVE,
+  INTERNAL_CREATE_HEADER,
   MAX_CREATE_BODY,
   limiterKey,
   normaliseRoomId,
@@ -229,6 +230,14 @@ export default {
       if (!roomId) {
         return new Response("Not found", { status: 404 });
       }
+      // Only WebSocket upgrades go to the room from here. Creation goes
+      // through POST /competition/create (TOTP, quotas, limits); forwarding
+      // any other method would let a POST create a room past those gates.
+      if (request.method !== "GET") {
+        const headers: Record<string, string> = { Allow: "GET", Vary: "Origin" };
+        if (origin) headers["Access-Control-Allow-Origin"] = origin;
+        return new Response("Method not allowed", { status: 405, headers });
+      }
       if (
         env.COMPETITION_WS_LIMITER &&
         !(await env.COMPETITION_WS_LIMITER.limit({ key: clientIp(request) })).success
@@ -352,7 +361,7 @@ async function createCompetition(
     reservedFresh = reserved.fresh;
   }
 
-  const headers = new Headers({ "Content-Type": "application/json" });
+  const headers = new Headers({ "Content-Type": "application/json", [INTERNAL_CREATE_HEADER]: "1" });
   if (origin) headers.set("Origin", origin);
   const doRequest = new Request(request.url, {
     method: "POST",

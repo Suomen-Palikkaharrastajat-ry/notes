@@ -32,6 +32,7 @@ import {
   CLOSE_REPLACED,
   COUNTS_INTERVAL_MS,
   FLUSH_DELAY_MS,
+  INTERNAL_CREATE_HEADER,
   MAX_SPECTATORS,
   MODEL_FLOOR_MS,
   THUMB_FLOOR_MS,
@@ -233,7 +234,12 @@ export class CompetitionRoom extends DurableObject<Env> {
     if (!isAllowedOrigin(origin, this.env)) {
       return new Response("Forbidden origin", { status: 403 });
     }
-    if (request.method === "POST") return this.create(request, origin);
+    // Creation only from the Worker's /competition/create path, after its
+    // TOTP / quota / limiter checks (it sets this header; the public room
+    // route forwards nothing but GET).
+    if (request.method === "POST" && request.headers.get(INTERNAL_CREATE_HEADER) === "1") {
+      return this.create(request, origin);
+    }
     if (request.method === "GET") {
       if (request.headers.get("Upgrade") !== "websocket") {
         return new Response("Expected WebSocket", { status: 426 });
