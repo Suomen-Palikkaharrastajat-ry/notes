@@ -1,13 +1,16 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { getAllowedOrigins, isAllowedOrigin, corsHeaders } from "../src/cors.ts";
+import { DEFAULT_ALLOWED_ORIGINS, getAllowedOrigins, isAllowedOrigin, corsHeaders } from "../src/cors.ts";
 
 test("CORS: fallback to default allowed origins when ALLOWED_ORIGINS is unset", () => {
   const allowed = getAllowedOrigins(undefined);
   assert.ok(allowed.has("https://muistio.palikkaharrastajat.fi"));
   assert.ok(allowed.has("https://kaupunki.palikkaharrastajat.fi"));
   assert.equal(isAllowedOrigin("https://kaupunki.palikkaharrastajat.fi", undefined), true);
+  assert.ok(allowed.has("https://kerhotila.palikkaharrastajat.fi"));
+  assert.equal(isAllowedOrigin("https://kerhotila.palikkaharrastajat.fi", undefined), true);
+  assert.equal(new Set(DEFAULT_ALLOWED_ORIGINS).size, DEFAULT_ALLOWED_ORIGINS.length, "no duplicate default origins");
   assert.equal(isAllowedOrigin("https://evil.example.com", undefined), false);
 });
 

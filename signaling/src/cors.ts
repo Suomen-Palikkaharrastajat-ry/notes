@@ -6,7 +6,7 @@ export const DEFAULT_ALLOWED_ORIGINS: readonly string[] = [
   "https://pienajot.palikkaharrastajat.fi",
   "https://kaupunki.palikkaharrastajat.fi",
   "https://ohoi.palikkaharrastajat.fi",
-  "https://kaupunki.palikkaharrastajat.fi",
+  "https://kerhotila.palikkaharrastajat.fi",
 ];
 
 export function getAllowedOrigins(allowedOriginsVar?: string): Set<string> {

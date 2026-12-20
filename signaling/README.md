@@ -469,6 +469,7 @@ Hijacking and cross-site use of the HTTP endpoints). Allowed origins get
 - `https://pienajot.palikkaharrastajat.fi` (brick-racer)
 - `https://ohoi.palikkaharrastajat.fi` (brick-sails)
 - `https://kaupunki.palikkaharrastajat.fi` (brick-city)
+- `https://kerhotila.palikkaharrastajat.fi` (kerhotila)
 
 There are **no localhost defaults**. With the defaults, requests without an
 `Origin` header (curl, scripts, the integration tests) are allowed.
