@@ -83,7 +83,8 @@ export type ErrorCode =
   | "not_joined"
   | "invalid_state"
   | "rejected_build"
-  | "rate_limited";
+  | "rate_limited"
+  | "not_started";
 
 // ── Room ids, secrets ─────────────────────────────────────────────────────────
 
@@ -453,8 +454,8 @@ export type ClientMessage =
   | { type: "join"; token: string; name?: string }
   | { type: "spectate" }
   | { type: "host_auth"; hostKey: string }
-  | { type: "model"; b: string; bytes: Uint8Array }
-  | { type: "thumb"; t: string }
+  | { type: "model"; b: string; bytes: Uint8Array; seq?: number }
+  | { type: "thumb"; t: string; seq?: number }
   | { type: "rename"; name: string }
   | { type: "kick"; seat: number }
   | { type: "start_now" }
@@ -463,7 +464,38 @@ export type ClientMessage =
 export type ParseResult =
   | { ok: true; msg: ClientMessage }
   | { ok: false; ignore: true }
-  | { ok: false; ignore?: false; code: ErrorCode; message: string };
+  | { ok: false; ignore?: false; code: ErrorCode; message: string; ref?: FrameRef };
+
+/**
+ * What a reply to a `model`/`thumb` frame echoes so the client can match it
+ * to the frame it sent: the client's per-socket `seq` (when it sent one) and
+ * the frame kind.
+ */
+export interface FrameRef {
+  frame: "model" | "thumb";
+  seq?: number;
+}
+
+/** A client sequence number: a non-negative safe integer, else absent. */
+export function seqOf(v: unknown): number | undefined {
+  return typeof v === "number" && Number.isSafeInteger(v) && v >= 0 ? v : undefined;
+}
+
+function refOf(frame: "model" | "thumb", seq: unknown): FrameRef {
+  const s = seqOf(seq);
+  return s === undefined ? { frame } : { frame, seq: s };
+}
+
+/**
+ * Best-effort `frame`/`seq` of a frame too large to parse. Base64 and data
+ * URLs contain no quotes, so these keys can't be matched inside a payload.
+ */
+function sniffRef(raw: string): FrameRef | undefined {
+  const type = /"type"\s*:\s*"(model|thumb)"/.exec(raw);
+  if (!type) return undefined;
+  const seq = /"seq"\s*:\s*(\d{1,15})[\s,}]/.exec(raw);
+  return refOf(type[1] as "model" | "thumb", seq ? Number(seq[1]) : undefined);
+}
 
 function utf8Length(s: string): number {
   // Cheap upper bound first; exact only when it could matter.
@@ -475,9 +507,10 @@ function utf8Length(s: string): number {
 export function parseClientMessage(raw: string | ArrayBuffer): ParseResult {
   if (typeof raw !== "string") return { ok: false, ignore: true };
   if (raw === "ping" || raw === "pong") return { ok: false, ignore: true };
-  const err = (code: ErrorCode, message: string): ParseResult => ({ ok: false, code, message });
+  const err = (code: ErrorCode, message: string, ref?: FrameRef): ParseResult =>
+    ref ? { ok: false, code, message, ref } : { ok: false, code, message };
   if (raw.length > MAX_FRAME || utf8Length(raw) > MAX_FRAME) {
-    return err("too_large", `frame exceeds ${MAX_FRAME} bytes`);
+    return err("too_large", `frame exceeds ${MAX_FRAME} bytes`, sniffRef(raw));
   }
   let v: unknown;
   try {
@@ -504,17 +537,24 @@ export function parseClientMessage(raw: string | ArrayBuffer): ParseResult {
       }
       return { ok: true, msg: { type: "host_auth", hostKey: v.hostKey } };
     case "model": {
-      if (typeof v.b !== "string") return err("bad_request", "b must be a base64 string");
-      if (v.b.length > MAX_MODEL_B64) return err("too_large", `model exceeds ${MAX_MODEL_B64} characters`);
+      const ref = refOf("model", v.seq);
+      if (typeof v.b !== "string") return err("bad_request", "b must be a base64 string", ref);
+      if (v.b.length > MAX_MODEL_B64) return err("too_large", `model exceeds ${MAX_MODEL_B64} characters`, ref);
       const bytes = base64ToBytes(v.b);
-      if (!bytes) return err("bad_request", "b is not valid base64");
-      return { ok: true, msg: { type: "model", b: v.b, bytes } };
+      if (!bytes) return err("bad_request", "b is not valid base64", ref);
+      const msg: ClientMessage = { type: "model", b: v.b, bytes };
+      if (ref.seq !== undefined) msg.seq = ref.seq;
+      return { ok: true, msg };
     }
-    case "thumb":
-      if (typeof v.t !== "string") return err("bad_request", "t must be a data URL");
-      if (v.t.length > MAX_THUMB) return err("too_large", `thumbnail exceeds ${MAX_THUMB} characters`);
-      if (!THUMB_RE.test(v.t)) return err("bad_request", "t must be a data:image/(webp|jpeg);base64 URL");
-      return { ok: true, msg: { type: "thumb", t: v.t } };
+    case "thumb": {
+      const ref = refOf("thumb", v.seq);
+      if (typeof v.t !== "string") return err("bad_request", "t must be a data URL", ref);
+      if (v.t.length > MAX_THUMB) return err("too_large", `thumbnail exceeds ${MAX_THUMB} characters`, ref);
+      if (!THUMB_RE.test(v.t)) return err("bad_request", "t must be a data:image/(webp|jpeg);base64 URL", ref);
+      const msg: ClientMessage = { type: "thumb", t: v.t };
+      if (ref.seq !== undefined) msg.seq = ref.seq;
+      return { ok: true, msg };
+    }
     case "rename":
       if (typeof v.name !== "string") return err("bad_request", "name must be a string");
       return { ok: true, msg: { type: "rename", name: v.name } };

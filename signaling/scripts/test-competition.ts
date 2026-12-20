@@ -366,9 +366,10 @@ async function testSeatsAndSpectators(base: string): Promise<void> {
   check(r1c.type === "joined" && r1c.seat === 1 && r1c.resumed, "seat 1 rejoins with its token");
 
   // 5. Spectators, live models, thumbnails, online flips.
-  p1c.send({ type: "model", b: FREE_A });
+  p1c.send({ type: "model", b: FREE_A, seq: 1 });
   const acc1 = await p1c.next("accepted");
   check(typeof acc1.modelAt === "number" && acc1.bricks === 1, "accepted model → participant gets accepted { modelAt, bricks } (§17 Q5)");
+  check(acc1.seq === 1, "accepted echoes the model's seq");
   const s1 = await spectator(base, room);
   check(s1.welcome.starter === FREE_EMPTY, "late spectator gets welcome with the starter");
   const seat1 = s1.seats.find((s) => s.seat === 1);
@@ -383,8 +384,9 @@ async function testSeatsAndSpectators(base: string): Promise<void> {
   const s2seat1 = s2.seats.find((s) => s.seat === 1);
   check(s2seat1?.model === FREE_A && s2seat1?.thumb === thumb, "second late spectator sees model + thumbnail");
   await sleep(2100);
-  p1c.send({ type: "model", b: FREE_B });
+  p1c.send({ type: "model", b: FREE_B, seq: 2 });
   const accB = await p1c.next("accepted");
+  check(accB.seq === 2, "each accepted echoes its own seq");
   check(accB.bricks === 2 && accB.modelAt > acc1.modelAt, "a newer accepted model gets a newer modelAt");
   const live1 = await s1.c.next((m) => m.type === "seat" && m.model === FREE_B);
   const live2 = await s2.c.next((m) => m.type === "seat" && m.model === FREE_B);
@@ -394,15 +396,20 @@ async function testSeatsAndSpectators(base: string): Promise<void> {
   check(off.online === false && off.model === undefined, "participant disconnect → partial seat online:false");
 
   // 6. Throttle.
-  p1c.send({ type: "model", b: FREE_C });
+  p1c.send({ type: "model", b: FREE_C, seq: 3 });
   const thr = await p1c.next("error");
   check(thr.code === "throttled" && thr.retryInMs > 0 && thr.retryInMs <= 2000, `model within 2 s → throttled (retryInMs ${thr.retryInMs})`);
+  check(thr.seq === 3 && thr.frame === "model", `throttled names the frame and its seq (${thr.frame} ${thr.seq})`);
   check(await p1c.none((m) => m.type === "error", 300), "a throttled model produces exactly one error");
+  p1c.send({ type: "thumb", t: thumb, seq: 4 });
+  const thrT = await p1c.next("error");
+  check(thrT.code === "throttled" && thrT.frame === "thumb" && thrT.seq === 4 && thrT.retryInMs > 2000, `thumb within 10 s → throttled frame thumb (${JSON.stringify(thrT)})`);
   await sleep(2100);
-  p1c.send({ type: "model", b: FREE_B });
+  p1c.send({ type: "model", b: FREE_B, seq: 5 });
   check(await p1c.none("error", 500), "re-sending the stored model is accepted silently");
   const accSame = await p1c.next("accepted");
   check(accSame.modelAt === accB.modelAt && accSame.bricks === 2, "…and still acknowledged with accepted (same modelAt, no fan-out)");
+  check(accSame.seq === 5, "…echoing its seq");
   check(await s1.c.none((m) => m.type === "seat" && m.model, 300), "an unchanged model is not fanned out");
 
   // 7. Host auth, kick.
@@ -445,8 +452,9 @@ async function testSeatsAndSpectators(base: string): Promise<void> {
   const { reply: late } = await participant(base, room, token(), "Late");
   check(late.type === "error" && late.code === "ended", "new token after end → ended");
   await sleep(5500);
-  p6.send({ type: "model", b: FREE_A });
-  check((await p6.next("error")).code === "ended", "model after endAt + 5 s → ended");
+  p6.send({ type: "model", b: FREE_A, seq: 9 });
+  const endedErr = await p6.next("error");
+  check(endedErr.code === "ended" && endedErr.seq === 9 && endedErr.frame === "model", "model after endAt + 5 s → ended (with seq)");
   const { reply: back } = await participant(base, room, t6);
   check(back.type === "joined" && back.resumed && back.model === FREE_C && back.name === "Eeva", "resumed token after end gets its frozen model");
 
@@ -476,9 +484,9 @@ async function testSetCompetition(base: string): Promise<void> {
     [SET_MOVED, "glued_changed"],
     [SET_FREE, "mode_changed"],
   ] as const) {
-    p.send({ type: "model", b: build });
+    p.send({ type: "model", b: build, seq: 40 });
     const e = await p.next("error");
-    check(e.code === "rejected_build" && e.reason === reason, `rejected_build ${reason}`);
+    check(e.code === "rejected_build" && e.reason === reason && e.seq === 40, `rejected_build ${reason} (with seq)`);
     const rs = await p.next("resync");
     check(rs.model === SET_STARTER && rs.modelAt === undefined, `${reason}: resync carries the starter (no accepted model yet)`);
     check(!p.queue.some((m) => m.type === "accepted"), `${reason}: no accepted for a rejected build`);
@@ -509,6 +517,8 @@ async function testFreeAndFrames(base: string): Promise<void> {
   const { c: p } = await participant(base, room, token(), "Free");
   p.send({ type: "model", b: SET_WITHIN });
   check(await p.none("error", 500), "free competition accepts any well-formed build");
+  const accNoSeq = await p.next("accepted");
+  check(!("seq" in accNoSeq) && !("frame" in accNoSeq), "a model without seq is accepted without seq (older clients)");
   await sleep(2100);
   p.send({ type: "model", b: TRUNCATED });
   const e = await p.next("error");
@@ -516,10 +526,18 @@ async function testFreeAndFrames(base: string): Promise<void> {
   check((await p.next("resync")).model === SET_WITHIN, "malformed → resync with the last accepted model");
   p.send(JSON.stringify({ type: "rename", name: "x".repeat(70 * 1024) }));
   check((await p.next("error")).code === "too_large", "frame > 64 KiB → too_large");
-  p.send({ type: "model", b: "A".repeat(40004) });
-  check((await p.next("error")).code === "too_large", "model > 40000 chars → too_large");
-  p.send({ type: "model", b: "QkY-" });
-  check((await p.next("error")).code === "bad_request", "invalid base64 → bad_request");
+  p.send({ type: "model", b: "A".repeat(40004), seq: 11 });
+  const big = await p.next("error");
+  check(big.code === "too_large" && big.seq === 11 && big.frame === "model", "model > 40000 chars → too_large (with seq)");
+  p.send({ type: "model", seq: 12, b: "A".repeat(70 * 1024) });
+  const huge = await p.next("error");
+  check(huge.code === "too_large" && huge.seq === 12 && huge.frame === "model", "model frame > 64 KiB → too_large still echoes seq");
+  p.send({ type: "model", b: "QkY-", seq: 13 });
+  const bad = await p.next("error");
+  check(bad.code === "bad_request" && bad.seq === 13, "invalid base64 → bad_request (with seq)");
+  p.send({ type: "model", b: FREE_A, seq: -1 });
+  const negSeq = await p.next((m) => m.type === "error" || m.type === "accepted");
+  check(!("seq" in negSeq), "an invalid seq is not echoed");
   p.send({ type: "kick", seat: 1 });
   check((await p.next("error")).code === "forbidden", "participant kick → forbidden");
   const s = await spectator(base, room);
@@ -543,14 +561,22 @@ async function testWaitingAndStartNow(base: string): Promise<void> {
   const { c: p, reply } = await participant(base, created.roomId, token(), "Early");
   check(reply.type === "joined", "joining before the start is allowed");
   await s.c.next((m) => m.type === "seat" && m.seat === 1);
-  p.send({ type: "model", b: FREE_A });
-  check(await p.none("error", 500), "model before the start is ignored silently");
+  p.send({ type: "model", b: FREE_A, seq: 1 });
+  const ns = await p.next("error");
+  check(
+    ns.code === "not_started" && ns.seq === 1 && ns.frame === "model" && ns.retryInMs > 50_000 && ns.retryInMs <= 60_000,
+    `model before the start → not_started with seq and the time left (${JSON.stringify(ns)})`,
+  );
+  p.send({ type: "thumb", t: "data:image/webp;base64,UklGRg==", seq: 2 });
+  const nsT = await p.next("error");
+  check(nsT.code === "not_started" && nsT.seq === 2 && nsT.frame === "thumb", "thumb before the start → not_started frame thumb");
   check(await s.c.none((m) => m.type === "seat" && m.model, 300), "…and not fanned out");
   s.c.send({ type: "start_now" });
   const st = await p.next("settings");
   check(Math.abs(st.settings.startAt - Date.now()) < 5000 && st.settings.endAt === st.settings.startAt + 5 * 60000, "start_now → startAt = now, endAt = now + buildMinutes");
-  p.send({ type: "model", b: FREE_A });
+  p.send({ type: "model", b: FREE_A, seq: 3 });
   check((await s.c.next((m) => m.type === "seat" && m.model)).model === FREE_A, "after start_now models are accepted");
+  check((await p.next("accepted")).seq === 3, "…and the resent model is acknowledged by seq");
   p.close();
   s.c.close();
 }

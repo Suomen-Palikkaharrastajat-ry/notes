@@ -143,21 +143,30 @@ text frames get `pong` from the auto-response (not billed as a wake).
 | `join { token, name? }` | pending | Known token → `joined` (resumed; the older socket of that seat closes `4001`). Unknown: after the end `ended`; no valid name `name_required`; capacity used `full`; kicked token `kicked` + `4003`; else a new seat. |
 | `spectate` | pending | One full `seat` per non-kicked seat, then `counts`. > 200 spectators → `full_spectators` + `4008`. |
 | `host_auth { hostKey }` | spectator | Constant-time hash compare → `host_ok` or `forbidden`. |
-| `model { b }` | participant | Ignored before the start; `ended` after `endAt + 5 s`; `throttled { retryInMs }` within 2 s of the seat's last accepted model; identical model → `accepted` only (no store, no fan-out); else decoded and validated — `error rejected_build { reason, detail? }` + `resync { model, modelAt? }`, or stored, acknowledged with `accepted { modelAt, bricks }` and fanned out to spectators as `seat` with server-computed `bricks`. |
-| `thumb { t }` | participant | `data:image/(webp\|jpeg);base64,…` ≤ 60000 chars, floor 10 s, only after an accepted model; fanned out as `seat` with `thumb`. |
+| `model { b, seq? }` | participant | Before the start `not_started { retryInMs }` (time until `startAt`; the client keeps the model and sends it again); `ended` after `endAt + 5 s`; `throttled { retryInMs }` within 2 s of the seat's last accepted model; identical model → `accepted` only (no store, no fan-out); else decoded and validated — `error rejected_build { reason, detail? }` + `resync { model, modelAt? }`, or stored, acknowledged with `accepted { seq?, modelAt, bricks }` and fanned out to spectators as `seat` with server-computed `bricks`. |
+| `thumb { t, seq? }` | participant | `data:image/(webp\|jpeg);base64,…` ≤ 60000 chars; same start/end rules as `model`; floor 10 s; ignored (no reply) before the seat's first accepted model; fanned out as `seat` with `thumb`. No `accepted`. |
 | `rename { name }` | participant | Until `endAt`; fanned out. |
 | `kick { seat }` | host | Seat marked kicked (frees capacity, token can't return), its sockets get `kicked` + `4003`, spectators `seat_removed` + `counts`. |
 | `start_now` / `end_now` | host | Waiting only / building only; `settings { now, settings }` to everyone. |
 
+`seq` is a per-socket increasing integer chosen by the client (a non-negative
+safe integer; anything else is treated as absent). Every reply to a `model` or
+`thumb` frame echoes it: `accepted`, and every `error` for that frame
+(`not_started`, `throttled`, `ended`, `rejected_build`, `too_large`,
+`bad_request`, `not_joined`, `kicked`). Errors also carry `frame: "model" | "thumb"`,
+so a `throttled` says which kind to retry. A `too_large` frame over 64 KiB is
+not parsed; its `type`/`seq` are found by a plain scan when present. Frames
+without `seq` get replies without `seq` (older clients).
+
 Server → client: `welcome`, `joined { seat, name, resumed, now, settings, model?, bricks, modelAt? }`,
-`accepted { modelAt, bricks }` (to the participant, for every accepted model, including an unchanged one), `resync`, `settings`, `seat { seat, name, online, bricks, modelAt?, model?, thumbAt?, thumb? }`
+`accepted { seq?, modelAt, bricks }` (to the participant, for every accepted model, including an unchanged one), `resync`, `settings`, `seat { seat, name, online, bricks, modelAt?, model?, thumbAt?, thumb? }`
 (full on spectate, partial afterwards), `seat_removed`, `counts { seatsTaken,
-maxParticipants, online, spectators }` (≤ 1/s), `host_ok`, `error { code, message?, retryInMs?, reason?, detail? }`.
+maxParticipants, online, spectators }` (≤ 1/s), `host_ok`, `error { code, message?, retryInMs?, reason?, detail?, frame?, seq? }`.
 
 Error codes: `bad_request`, `too_large` (frame > 64 KiB, model > 40000, thumb > 60000),
 `not_found`, `full`, `full_spectators`, `ended`, `name_required`, `kicked`,
 `throttled`, `forbidden`, `not_joined`, `invalid_state`, `rejected_build`,
-`rate_limited`. HTTP-only codes: `exists`, `bad_starter`, `quota_exceeded`,
+`rate_limited`, `not_started`. HTTP-only codes: `exists`, `bad_starter`, `quota_exceeded`,
 `totp_required`, `totp_invalid`, `server_misconfigured`.
 `rejected_build.reason` ∈ `malformed`, `too_many_parts` (> 3000 placements),
 `mode_changed`, `kit_changed`, `not_in_kit`, `kit_exceeded`, `glued_changed`,

@@ -237,6 +237,44 @@ test("parseClientMessage", () => {
   assert.deepEqual(ok('{"type":"end_now"}'), { type: "end_now" });
 });
 
+test("parseClientMessage: model/thumb seq and frame refs", () => {
+  const r = parseClientMessage(JSON.stringify({ type: "model", b: FREE, seq: 7 }));
+  assert.ok(r.ok && r.msg.type === "model" && r.msg.seq === 7);
+  const t = parseClientMessage(JSON.stringify({ type: "thumb", t: "data:image/webp;base64,AAAA", seq: 0 }));
+  assert.ok(t.ok && t.msg.type === "thumb" && t.msg.seq === 0);
+  // Absent or invalid seq: no seq (older clients keep working).
+  for (const seq of [undefined, -1, 1.5, "3", 2 ** 53]) {
+    const m = parseClientMessage(JSON.stringify({ type: "model", b: FREE, seq }));
+    assert.ok(m.ok && m.msg.type === "model" && m.msg.seq === undefined, String(seq));
+  }
+  const refOf = (raw: string) => {
+    const e = parseClientMessage(raw);
+    assert.ok(!e.ok && !e.ignore);
+    return { code: e.code, ref: e.ref };
+  };
+  assert.deepEqual(refOf(JSON.stringify({ type: "model", b: "QkY", seq: 4 })), { code: "bad_request", ref: { frame: "model", seq: 4 } });
+  assert.deepEqual(refOf(JSON.stringify({ type: "model", b: "A".repeat(MAX_MODEL_B64 + 4), seq: 5 })), {
+    code: "too_large",
+    ref: { frame: "model", seq: 5 },
+  });
+  assert.deepEqual(refOf(JSON.stringify({ type: "thumb", t: "x" })), { code: "bad_request", ref: { frame: "thumb" } });
+  // Too large to parse: frame and seq are still found by a cheap scan.
+  assert.deepEqual(refOf(JSON.stringify({ type: "model", seq: 6, b: "A".repeat(MAX_FRAME) })), {
+    code: "too_large",
+    ref: { frame: "model", seq: 6 },
+  });
+  assert.deepEqual(refOf(JSON.stringify({ type: "model", b: "A".repeat(MAX_FRAME), seq: 8 })), {
+    code: "too_large",
+    ref: { frame: "model", seq: 8 },
+  });
+  assert.deepEqual(refOf(JSON.stringify({ type: "spectate", pad: "x".repeat(MAX_FRAME) })), { code: "too_large", ref: undefined });
+  // A quoted "type":"model" inside another frame's string is escaped, so it isn't matched.
+  assert.deepEqual(refOf(JSON.stringify({ type: "rename", name: '"type":"model"' + "x".repeat(MAX_FRAME) })), {
+    code: "too_large",
+    ref: undefined,
+  });
+});
+
 const SETTINGS: Settings = { maxParticipants: 2, startAt: 1000, endAt: 2000, buildMinutes: 1 };
 const seat = (n: number, hash: string, kicked = false): SeatSummary => ({ seat: n, tokenHash: hash, name: `p${n}`, kicked });
 

@@ -55,6 +55,7 @@ import {
   type ErrorCode,
   type Settings,
   type SocketBudget,
+  type FrameRef,
 } from "./competition-logic.ts";
 
 interface Attachment {
@@ -382,7 +383,7 @@ export class CompetitionRoom extends DurableObject<Env> {
     return n;
   }
 
-  private error(ws: WebSocket, code: ErrorCode, extra: Record<string, unknown> = {}): void {
+  private error(ws: WebSocket, code: ErrorCode, extra: object = {}): void {
     send(ws, { type: "error", code, ...extra });
   }
 
@@ -472,7 +473,7 @@ export class CompetitionRoom extends DurableObject<Env> {
       return;
     }
     if (!parsed.ok) {
-      if (!parsed.ignore) this.error(ws, parsed.code, { message: parsed.message });
+      if (!parsed.ignore) this.error(ws, parsed.code, { message: parsed.message, ...parsed.ref });
       return;
     }
     await this.handle(ws, parsed.msg);
@@ -493,15 +494,20 @@ export class CompetitionRoom extends DurableObject<Env> {
       case "model":
       case "thumb":
       case "rename": {
+        // Every reply to a model/thumb frame echoes its kind and `seq`.
+        const ref: FrameRef | undefined =
+          msg.type === "rename"
+            ? undefined
+            : { frame: msg.type, ...(msg.seq === undefined ? {} : { seq: msg.seq }) };
         const seat = att.role === "participant" && att.seat !== undefined ? this.seats.get(att.seat) : undefined;
-        if (!seat) return this.error(ws, "not_joined");
+        if (!seat) return this.error(ws, "not_joined", ref);
         if (seat.kicked) {
-          this.error(ws, "kicked");
+          this.error(ws, "kicked", ref);
           tryClose(ws, CLOSE_KICKED, "kicked");
           return;
         }
-        if (msg.type === "model") return this.model(ws, att, seat, msg.bytes);
-        if (msg.type === "thumb") return this.thumb(ws, att, seat, msg.t);
+        if (msg.type === "model") return this.model(ws, att, seat, msg.bytes, ref!);
+        if (msg.type === "thumb") return this.thumb(ws, att, seat, msg.t, ref!);
         return this.rename(ws, seat, msg.name);
       }
       case "kick":
@@ -616,21 +622,43 @@ export class CompetitionRoom extends DurableObject<Env> {
     send(ws, { type: "host_ok" });
   }
 
-  private async model(ws: WebSocket, att: Attachment, seat: SeatState, bytes: Uint8Array): Promise<void> {
+  /**
+   * The start/end gate shared by `model` and `thumb`. Before the start the
+   * frame is answered with `not_started` and the time left, so a client whose
+   * clock runs ahead keeps the frame pending and sends it again.
+   */
+  private closedFor(ws: WebSocket, ref: FrameRef, now: number): boolean {
+    const settings = this.meta!.settings;
+    if (updatesClosed(settings, now)) {
+      this.error(ws, "ended", ref);
+      return true;
+    }
+    if (phaseAt(settings, now) === "waiting") {
+      this.error(ws, "not_started", { ...ref, retryInMs: Math.max(0, settings.startAt - now) });
+      return true;
+    }
+    return false;
+  }
+
+  private async model(
+    ws: WebSocket,
+    att: Attachment,
+    seat: SeatState,
+    bytes: Uint8Array,
+    ref: FrameRef,
+  ): Promise<void> {
     const meta = this.meta!;
     const now = Date.now();
-    if (updatesClosed(meta.settings, now)) return this.error(ws, "ended");
-    // Before the start the board is locked client-side; ignore quietly (no
-    // error, so the starter echo some clients push on join stays silent).
-    if (phaseAt(meta.settings, now) === "waiting") return;
+    if (this.closedFor(ws, ref, now)) return;
     const throttle = checkThrottle(seat.modelAt, now, MODEL_FLOOR_MS);
-    if (!throttle.ok) return this.error(ws, "throttled", { retryInMs: throttle.retryInMs });
+    if (!throttle.ok) return this.error(ws, "throttled", { ...ref, retryInMs: throttle.retryInMs });
+    const ack = ref.seq === undefined ? {} : { seq: ref.seq };
 
     const b64 = bytesToBase64(bytes);
     const current = this.currentModel(seat.seat);
     if (b64 === current) {
       // Identical to the stored model: accepted without a store or fan-out.
-      send(ws, { type: "accepted", modelAt: seat.modelAt, bricks: seat.bricks });
+      send(ws, { type: "accepted", ...ack, modelAt: seat.modelAt, bricks: seat.bricks });
       return;
     }
 
@@ -639,7 +667,7 @@ export class CompetitionRoom extends DurableObject<Env> {
       ? ({ ok: false, reason: decoded.error, detail: undefined } as const)
       : validateBuild(this.starter!, decoded, meta.kind);
     if (!verdict.ok) {
-      const err: Record<string, unknown> = { reason: verdict.reason, message: "Build rejected" };
+      const err: Record<string, unknown> = { ...ref, reason: verdict.reason, message: "Build rejected" };
       if (verdict.detail) err.detail = verdict.detail;
       this.error(ws, "rejected_build", err);
       const resync: Record<string, unknown> = { type: "resync", model: current ?? meta.starter };
@@ -652,19 +680,17 @@ export class CompetitionRoom extends DurableObject<Env> {
     seat.modelAt = now;
     this.dirty.set(seat.seat, { ...this.dirty.get(seat.seat), model: b64 });
     this.setAtt(ws, { ...att, lastModelAt: now });
-    send(ws, { type: "accepted", modelAt: now, bricks: seat.bricks });
+    send(ws, { type: "accepted", ...ack, modelAt: now, bricks: seat.bricks });
     this.toSpectators(this.seatMessage(seat, true, { model: b64 }));
     this.scheduleFlush();
   }
 
-  private async thumb(ws: WebSocket, att: Attachment, seat: SeatState, t: string): Promise<void> {
-    const meta = this.meta!;
+  private async thumb(ws: WebSocket, att: Attachment, seat: SeatState, t: string, ref: FrameRef): Promise<void> {
     const now = Date.now();
-    if (updatesClosed(meta.settings, now)) return this.error(ws, "ended");
-    if (phaseAt(meta.settings, now) === "waiting") return;
+    if (this.closedFor(ws, ref, now)) return;
     if (seat.modelAt === null) return;
     const throttle = checkThrottle(seat.thumbAt, now, THUMB_FLOOR_MS);
-    if (!throttle.ok) return this.error(ws, "throttled", { retryInMs: throttle.retryInMs });
+    if (!throttle.ok) return this.error(ws, "throttled", { ...ref, retryInMs: throttle.retryInMs });
     seat.thumbAt = now;
     this.dirty.set(seat.seat, { ...this.dirty.get(seat.seat), thumb: t });
     this.setAtt(ws, { ...att, lastThumbAt: now });
