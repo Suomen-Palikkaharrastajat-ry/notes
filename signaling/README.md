@@ -335,21 +335,36 @@ the gate never fails open.
 
 ```bash
 cd signaling
-npm run totp:new -- alice
+npm run totp:new -- alice                 # QR code in the terminal
+npm run totp:new -- alice --out alice.png # also write a PNG (or .svg)
 ```
 
-It prints the base32 seed, an `otpauth://totp/Palikkaharrastajat:alice?secret=…&issuer=Palikkaharrastajat&algorithm=SHA1&digits=6&period=30`
-URI and the `alice:SEED` entry for the secret. Nothing is stored or sent. No QR
-library is bundled, so it prints the URI only.
+It prints the base32 seed, the
+`otpauth://totp/Palikkaharrastajat:alice?secret=…&issuer=Palikkaharrastajat&algorithm=SHA1&digits=6&period=30`
+URI, a **QR code** of that URI, and the `alice:SEED` entry for the secret.
+Nothing is stored or sent; an image is written only with `--out` (mode 0600).
+The QR code is generated locally (the `qrcode` dev dependency) — never use an
+online QR generator, the URI contains the secret.
 
 ### 2. Add it to the organizer's authenticator app
 
 In Aegis, Google Authenticator, 1Password, Bitwarden, Microsoft Authenticator or
-similar, add an account either by entering the seed manually (time-based,
-SHA-1, 6 digits, 30 s) or by scanning a QR code of the URI made with an offline
-tool you trust (e.g. `qrencode -t ansiutf8 'otpauth://…'`). Avoid online QR
-generators: the URI contains the secret. Hand the seed over in person or over a
-private channel, then delete your copy.
+similar, choose "add account → scan QR code" and scan the code from the
+terminal (or the `--out` image). If scanning isn't possible, enter the seed
+manually: time-based, SHA-1, 6 digits, 30 s. Do the scan in person or send the
+image over a private channel, then delete the image and any copy of the seed
+outside your password manager.
+
+To show the QR code again for an **existing** seed — a second phone, or a
+replaced one — use `totp:qr`. It asks for the seed without echoing it, so the
+seed doesn't end up in shell history:
+
+```bash
+npm run totp:qr -- alice                  # prompts: Base32 seed for alice:
+npm run totp:qr -- alice --out alice.svg  # also write an image
+```
+
+(`npm run totp:qr -- alice:SEED` also works, but leaves the seed in history.)
 
 ### 3. Set the secret
 
@@ -377,7 +392,7 @@ label is stored in the competition's `created_by`.
 
 ### Add, revoke or rotate an organizer
 
-- **Add**: `npm run totp:new -- bob`, then `secret put` the full list
+- **Add**: `npm run totp:new -- bob` (shows bob's QR code), then `secret put` the full list
   `alice:SEED_A,bob:SEED_B`.
 - **Revoke**: `secret put` the list without that entry. Codes from the removed
   seed stop working with the new deployment.
@@ -535,7 +550,7 @@ npm test                   # unit, competition integration, then the phase 2 sui
   shared fixtures; when `../../brick-play/tests/fixtures/competition-payloads.json`
   exists it must be byte-identical to `scripts/fixtures/competition-payloads.json`
   (re-copy it after brick-play changes it: `cp ../../brick-play/tests/fixtures/competition-payloads.json scripts/fixtures/`).
-- `scripts/test-competition-logic.ts`, `scripts/test-totp.ts` (RFC 4226/6238
+- `scripts/test-competition-logic.ts`, `scripts/test-totp-qr.ts` (enrollment QR helpers), `scripts/test-totp.ts` (RFC 4226/6238
   vectors) — pure functions.
 - `scripts/test-competition.ts` — starts fresh `wrangler dev` instances with
   their own `--persist-to` on `127.0.0.1:8791` (main suite) and `8792`–`8796`
