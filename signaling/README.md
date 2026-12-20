@@ -106,7 +106,8 @@ Timed building competitions for brick-play. The normative protocol is
 
 ```json
 { "roomId": "K7P2X4Q", "hostKey": "<22–64 base64url>",
-  "settings": { "maxParticipants": 20, "startAt": 1766152800000, "buildMinutes": 15 },
+  "settings": { "maxParticipants": 20, "startAt": 1766152800000, "buildMinutes": 15,
+                "namesShown": false },
   "starter": "<standard base64 of the uncompressed BF v1 payload, ≤ 40000 chars>",
   "totp": "123456" }
 ```
@@ -115,6 +116,7 @@ Checks, in order: origin (`403`), method (`405`), TOTP secret well-formed (`500
 server_misconfigured`), per-IP create limit, body ≤ 48 KB,
 JSON, fields (`400 bad_request`: roomId `^[A-Za-z0-9]{4,16}$` not `CREATE`,
 hostKey `^[A-Za-z0-9_-]{22,64}$`, maxParticipants 1–50, buildMinutes 1–120,
+`namesShown` a boolean when present (absent → `true`, see [Names toggle](#names-toggle-privacy)),
 `now − 15 min ≤ startAt ≤ now + 7 days`; a past `startAt` — a slow host
 clock — is stored as `now`), starter (`400 bad_starter`: must decode; free mode
 → kind `free`; puzzle with a kit block → kind `set`; refused: puzzle without a
@@ -123,7 +125,7 @@ violates its own kit, or one with glued yaw rotations), then either the TOTP gat
 `429 rate_limited`) or the global quota (`429 quota_exceeded`), and finally
 `409 {"code":"exists"}` if the id is taken.
 
-Success: `201 { ok: true, roomId, kind, settings: { maxParticipants, startAt, endAt, buildMinutes }, now }`.
+Success: `201 { ok: true, roomId, kind, settings: { maxParticipants, startAt, endAt, buildMinutes, namesShown }, now }`.
 Errors are `{ "error": "<message>", "code": "<code>" }` (the origin `403` is plain text).
 
 The host key is stored only as a SHA-256 hash and is sent later in a WebSocket
@@ -135,22 +137,24 @@ No query parameters; any other method than `GET` is `405` (rooms are created
 only through `POST /competition/create`, whose request to the room carries an
 internal marker header). The upgrade is always accepted; an unknown room gets
 `error not_found` and close `4004` without touching storage. The first frame is
-`welcome { roomId, now, kind, settings, seatsTaken, starter }`. Client `ping`
+`welcome { roomId, now, kind, settings, seatsTaken, starter, stage }`. Client `ping`
 text frames get `pong` from the auto-response (not billed as a wake).
 
 | Client → server | From | Effect |
 |-----------------|------|--------|
 | `join { token, name? }` | pending | Known token → `joined` (resumed; the older socket of that seat closes `4001`). Unknown: after the end `ended`; no valid name `name_required`; capacity used `full`; kicked token `kicked` + `4003`; else a new seat. |
 | `spectate` | pending | One full `seat` per non-kicked seat, then `counts`. > 200 spectators → `full_spectators` + `4008`. |
-| `host_auth { hostKey }` | spectator | Constant-time hash compare → `host_ok` or `forbidden`. |
+| `host_auth { hostKey }` | spectator | Constant-time hash compare → `host_ok` + `names { shown, names }` (every non-kicked seat's name: the spectate sync before it was public), or `forbidden`. |
 | `model { b, seq? }` | participant | Before the start `not_started { retryInMs }` (time until `startAt`; the client keeps the model and sends it again); `ended` after `endAt + 5 s`; `throttled { retryInMs }` within 2 s of the seat's last accepted model; identical model → `accepted` only (no store, no fan-out); else decoded and validated — `error rejected_build { reason, detail? }` + `resync { model, modelAt? }`, or stored, acknowledged with `accepted { seq?, modelAt, bricks }` and fanned out to spectators as `seat` with server-computed `bricks`. |
 | `thumb { t, seq? }` | participant | `data:image/(webp\|jpeg);base64,…` ≤ 60000 chars; same start/end rules as `model`; floor 10 s; ignored (no reply) before the seat's first accepted model; fanned out as `seat` with `thumb`. No `accepted`. |
-| `rename { name }` | participant | Until `endAt`; fanned out. |
+| `rename { name }` | participant | Until `endAt`; fanned out (while names are hidden, to hosts only). |
 | `kick { seat }` | host | Seat marked kicked (frees capacity, token can't return), its sockets get `kicked` + `4003`, spectators `seat_removed` + `counts`. |
 | `start_now` / `end_now` | host | Waiting only / building only; `settings { now, settings }` to everyone. |
 | `extend { minutes }` | host | "+5 min" (phase 2 F5). `minutes` is an integer 1–10 (else `bad_request`; the UI sends 5). Building only (waiting or ended → `invalid_state`; no reopening after the end). `buildMinutes + minutes > 120` → `limit_reached`. Else `endAt += minutes · 60000` and `buildMinutes += minutes`, written to meta with the new purge time (end + 7 d, or + 2 h if nobody ever joined), the end + grace alarm is re-armed, the quota's active window moves to the new `endAt`, and `settings { now, settings }` goes to everyone. |
+| `names_set { shown }` | host | The names toggle (phase 2 F2). `shown` must be a boolean (else `bad_request`); any phase; idempotent. Written to meta at once, then `names { shown, names }` to every spectator — all names to hosts, and to everyone when `shown`; `names: []` to non-hosts when hidden — then `settings` to everyone. |
+| `stage_set { view?, spotlightSeat?, intervalMs? }` | host | Presentation state (phase 2 F0/F1). `view` ∈ `grid`, `spotlight`; `spotlightSeat` a non-kicked seat or `null` (auto-cycle); `intervalMs` ∈ 8000, 15000, 30000. At least one field; anything else → `bad_request`. Setting `spotlightSeat` or `intervalMs` restarts the cycle (`since = now`). `v++`, then `stage` to everyone. |
 
-Host commands (`kick`, `start_now`, `end_now`, `extend`) need a spectator socket
+Host commands (`kick`, `start_now`, `end_now`, `extend`, `names_set`, `stage_set`) need a spectator socket
 that passed `host_auth`; from anyone else they get `forbidden`. Their errors
 carry no `seq`/`frame` (those are only for `model`/`thumb` replies). A
 `settings` frame whose `endAt` grew while building is how clients learn of an
@@ -165,10 +169,12 @@ so a `throttled` says which kind to retry. A `too_large` frame over 64 KiB is
 not parsed; its `type`/`seq` are found by a plain scan when present. Frames
 without `seq` get replies without `seq` (older clients).
 
-Server → client: `welcome`, `joined { seat, name, resumed, now, settings, model?, bricks, modelAt? }`,
-`accepted { seq?, modelAt, bricks }` (to the participant, for every accepted model, including an unchanged one), `resync`, `settings`, `seat { seat, name, online, bricks, modelAt?, model?, thumbAt?, thumb? }`
-(full on spectate, partial afterwards), `seat_removed`, `counts { seatsTaken,
-maxParticipants, online, spectators }` (≤ 1/s), `host_ok`, `error { code, message?, retryInMs?, reason?, detail?, frame?, seq? }`.
+Server → client: `welcome`, `joined { seat, anon, name, resumed, now, settings, model?, bricks, modelAt? }`
+(always the participant's own name),
+`accepted { seq?, modelAt, bricks }` (to the participant, for every accepted model, including an unchanged one), `resync`, `settings`, `seat { seat, anon, name?, online, bricks, modelAt?, model?, thumbAt?, thumb? }`
+(full on spectate, partial afterwards; `name` only when the recipient may see names), `seat_removed`, `counts { seatsTaken,
+maxParticipants, online, spectators }` (≤ 1/s), `host_ok`, `names { shown, names: [{ seat, name }] }` (spectators),
+`stage { v, view, spotlight: { seat, since, intervalMs } }` (everyone), `error { code, message?, retryInMs?, reason?, detail?, frame?, seq? }`.
 
 Error codes: `bad_request`, `too_large` (frame > 64 KiB, model > 40000, thumb > 60000),
 `not_found`, `full`, `full_spectators`, `ended`, `name_required`, `kicked`,
@@ -181,6 +187,46 @@ Error codes: `bad_request`, `too_large` (frame > 64 KiB, model > 40000, thumb > 
 
 Close codes: `4001` replaced by a newer socket of the same seat, `4003` kicked,
 `4004` not found, `4008` too many spectators, `4029` rate limited, `1001` purged.
+
+### Names toggle (privacy)
+
+`settings.namesShown` decides whether participant names leave the server for
+anyone but the host. The brick-play share dialog creates competitions with
+`namesShown: false` (children's names stay off projected and shared screens);
+a create without the field — a stage-1 client, which requires `name` — gets
+`true`, and so do rooms created before the toggle existed. The host can switch
+it at any time with `names_set`.
+
+One rule (`nameVisible`): a socket that passed `host_auth`, or any socket while
+`namesShown`, gets names; otherwise `name` is omitted everywhere it would flow
+to that socket: the spectate sync, `seat` fan-out (joins, models, thumbnails,
+online flips — serialised once per audience, host and public), renames (sent
+to hosts only while hidden) and `names` frames. `joined` always carries the
+participant's own name; participants never receive other seats. `seat_removed`
+and `counts` carry no names. Export is client-side and uses what the client
+holds, so it follows the toggle. Turning names off cannot recall names already
+sent: non-host clients drop the names they hold when a `settings`/`names` frame
+says `shown: false`, and the server sends none until they are shown again.
+
+Every seat has a display number `anon` (in `seat` and `joined`): random in
+1..maxParticipants, unique among non-kicked seats, fixed when the seat is
+created. Clients label a seat without a name "Rakennelma {anon}" / "Build {anon}"
+— the seat number would reveal the join order.
+
+### Stage (presentation state)
+
+One `stage` object per room, driven by the host (typically from a phone on the
+host link) and followed by every socket — a projector opens the *spectator*
+link in presentation mode and never needs the host key:
+`{ v, view: "grid" | "spotlight", spotlight: { seat: int | null, since, intervalMs } }`.
+Default: `v 0`, `grid`, `seat null`, `since` = creation time, `15000`. With
+`seat: null` the clients rotate the spotlight themselves —
+`eligible[floor((serverNow − since) / intervalMs) mod n]` over the non-kicked
+seats with a model ordered by `anon` — so there are no server timers or writes
+per rotation. Kicking the pinned seat unpins it (`v++`, `since = now`,
+broadcast). `v` grows with every change; frames on one socket arrive in order,
+so clients simply apply each `stage` (after an eviction before the flush, `v`
+can restart from the last written value). Late joiners get the current stage in `welcome.stage`.
 
 ### Kit enforcement
 
@@ -202,9 +248,10 @@ in lockstep.
 ```sql
 CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 -- room_id, host_key_hash, kind, starter, max_participants, build_minutes,
--- start_at, end_at, created_at, purge_at, created_by (TOTP label or "")
+-- start_at, end_at, created_at, purge_at, created_by (TOTP label or ""),
+-- names_shown (0/1), stage (JSON), schema (2)
 CREATE TABLE seats (seat INTEGER PRIMARY KEY, token_hash TEXT NOT NULL UNIQUE,
-  name TEXT NOT NULL, joined_at INTEGER NOT NULL, kicked INTEGER NOT NULL DEFAULT 0,
+  name TEXT NOT NULL, anon INTEGER, joined_at INTEGER NOT NULL, kicked INTEGER NOT NULL DEFAULT 0,
   bricks INTEGER NOT NULL DEFAULT 0, model TEXT, model_at INTEGER, thumb TEXT, thumb_at INTEGER);
 ```
 
@@ -218,6 +265,17 @@ CREATE TABLE seats (seat INTEGER PRIMARY KEY, token_hash TEXT NOT NULL UNIQUE,
   unwritten builds, and saves a billed `setAlarm` per cycle), and synchronously on
   `end_now`, when a participant disconnects and at `endAt + 5 s`. An eviction
   (deploy, crash) before a flush can lose ≤ 10 s of a build (the client's next push heals it).
+- Stage changes are coalesced the same way: a dirty flag rides the 10 s flush
+  timer (≤ 1 meta row per 10 s however fast the host taps), and is also written
+  on `end_now`, when a host socket closes, when a participant disconnects and by
+  the alarm. Losing ≤ 10 s of stage on eviction is harmless. The names toggle is
+  privacy state and is written at once.
+- Schema migration: rooms created before phase 2 stage 2 (no `meta.schema`) are
+  migrated lazily when they load — `ALTER TABLE seats ADD COLUMN anon` (guarded
+  by `pragma_table_info`), `anon = seat` for existing rows, `schema = 2` — one
+  small write per legacy room. Missing `names_shown` reads as shown, a missing
+  `stage` as the default. Unknown rooms are never touched. No Durable Object
+  migration tag is needed (SQLite columns aren't class migrations).
 - The alarm also fires at `endAt + 5 s` (final flush) and at `purge_at`:
   `endAt + 7 days`, or `endAt + 2 hours` if nobody ever took a seat. Purging
   closes every socket with `1001 purged` and deletes all storage.
@@ -479,12 +537,15 @@ npm test                   # unit, competition integration, then the phase 2 sui
 - `scripts/test-competition-logic.ts`, `scripts/test-totp.ts` (RFC 4226/6238
   vectors) — pure functions.
 - `scripts/test-competition.ts` — starts fresh `wrangler dev` instances with
-  their own `--persist-to` on `127.0.0.1:8791` (main suite) and `8792`–`8795`
+  their own `--persist-to` on `127.0.0.1:8791` (main suite) and `8792`–`8796`
   (quota caps; TOTP gate from a generated config with a raised create limit, so
   the lockout is tested on its own; malformed TOTP secret; TOTP gate with the real
-  config), sends no `Origin` and a
+  config; stage + names across a Worker restart on the same `--persist-to`, plus a
+  legacy-room migration made by rewriting one room's SQLite file offline with
+  `node:sqlite`, Node ≥ 22.5). The names checks assert on the raw frames that no
+  name ever reaches a non-host spectator while hidden. It sends no `Origin` and a
   distinct `CF-Connecting-IP` per client. `COMPETITION_BASE_URL=http://host:port`
-  runs only the main suite against a running Worker. Takes ~45 s.
+  runs only the main suite against a running Worker. Takes ~1 min.
 - `scripts/test-phase2.ts` — collab and `Room` integration tests on port 8788
   (`BASE_URL` overrides; also spawns 8789 and 8790). Its CORS checks use an
   origin from the default allowlist, so it needs a Worker with the defaults.

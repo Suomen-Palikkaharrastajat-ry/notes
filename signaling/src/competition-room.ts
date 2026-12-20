@@ -39,16 +39,21 @@ import {
   MODEL_FLOOR_MS,
   THUMB_FLOOR_MS,
   applyHostCommand,
+  applyStageSet,
   checkThrottle,
   constantTimeEqual,
   decideJoin,
+  nameVisible,
   nextAlarm,
   parseClientMessage,
+  parseStoredStage,
+  pickAnon,
   phaseAt,
   purgeAtFor,
   spendMessage,
   sanitizeName,
   sha256Hex,
+  stageAfterKick,
   updatesClosed,
   validateCreate,
   type ClientMessage,
@@ -56,6 +61,8 @@ import {
   type Settings,
   type SocketBudget,
   type FrameRef,
+  type Stage,
+  type StagePatch,
 } from "./competition-logic.ts";
 
 interface Attachment {
@@ -79,6 +86,8 @@ interface Meta {
 
 interface SeatState {
   seat: number;
+  /** Random display number (phase 2 E4); legacy rows: the seat number. */
+  anon: number;
   tokenHash: string;
   name: string;
   kicked: boolean;
@@ -98,12 +107,16 @@ CREATE TABLE IF NOT EXISTS seats (
   seat INTEGER PRIMARY KEY,
   token_hash TEXT NOT NULL UNIQUE,
   name TEXT NOT NULL,
+  anon INTEGER,
   joined_at INTEGER NOT NULL,
   kicked INTEGER NOT NULL DEFAULT 0,
   bricks INTEGER NOT NULL DEFAULT 0,
   model TEXT, model_at INTEGER,
   thumb TEXT, thumb_at INTEGER
 );`;
+
+/** meta.schema of rooms written by this build (phase 2 stage 2: seats.anon, names_shown, stage). */
+const SCHEMA_VERSION = 2;
 
 export class CompetitionRoom extends DurableObject<Env> {
   private meta: Meta | null = null;
@@ -114,6 +127,9 @@ export class CompetitionRoom extends DurableObject<Env> {
   private closed = new WeakSet<WebSocket>();
   private lastCountsAt = 0;
   private countsTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Presentation state; written lazily with the dirty seats (phase 2 E3). */
+  private stage: Stage = parseStoredStage(undefined, 0);
+  private stageDirty = false;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -138,6 +154,7 @@ export class CompetitionRoom extends DurableObject<Env> {
       kv.set(row.key, row.value);
     }
     if (!kv.has("host_key_hash")) return;
+    if (Number(kv.get("schema") ?? 1) < SCHEMA_VERSION) this.ensureSchemaV2();
     const num = (k: string) => Number(kv.get(k));
     this.meta = {
       roomId: kv.get("room_id")!,
@@ -149,23 +166,28 @@ export class CompetitionRoom extends DurableObject<Env> {
         startAt: num("start_at"),
         endAt: num("end_at"),
         buildMinutes: num("build_minutes"),
+        // Rooms from before the names toggle always showed names.
+        namesShown: kv.get("names_shown") !== "0",
       },
       createdAt: num("created_at"),
       purgeAt: num("purge_at"),
     };
+    this.stage = parseStoredStage(kv.get("stage"), this.meta.createdAt);
     const decoded = decodeBase64Payload(this.meta.starter);
     this.starter = isDecodeError(decoded) ? null : decoded;
     for (const r of this.sql().exec<{
       seat: number;
+      anon: number | null;
       token_hash: string;
       name: string;
       kicked: number;
       bricks: number;
       model_at: number | null;
       thumb_at: number | null;
-    }>("SELECT seat, token_hash, name, kicked, bricks, model_at, thumb_at FROM seats ORDER BY seat")) {
+    }>("SELECT seat, anon, token_hash, name, kicked, bricks, model_at, thumb_at FROM seats ORDER BY seat")) {
       this.seats.set(r.seat, {
         seat: r.seat,
+        anon: r.anon ?? r.seat,
         tokenHash: r.token_hash,
         name: r.name,
         kicked: r.kicked !== 0,
@@ -174,6 +196,20 @@ export class CompetitionRoom extends DurableObject<Env> {
         thumbAt: r.thumb_at,
       });
     }
+  }
+
+  /**
+   * Lazy migration of a pre-stage-2 room (one ALTER + one UPDATE + one meta
+   * row, once per room). Never runs for unknown rooms: load() returns before.
+   */
+  private ensureSchemaV2(): void {
+    this.ctx.storage.transactionSync(() => {
+      const hasAnon =
+        this.sql().exec("SELECT 1 FROM pragma_table_info('seats') WHERE name = 'anon'").toArray().length > 0;
+      if (!hasAnon) this.sql().exec("ALTER TABLE seats ADD COLUMN anon INTEGER");
+      this.sql().exec("UPDATE seats SET anon = seat WHERE anon IS NULL");
+      this.writeMeta({ schema: SCHEMA_VERSION });
+    });
   }
 
   private writeMeta(entries: Record<string, string | number>): void {
@@ -193,7 +229,7 @@ export class CompetitionRoom extends DurableObject<Env> {
     return this.dirty.get(seat)?.model ?? this.storedColumn(seat, "model");
   }
 
-  /** Write every dirty seat (one UPDATE each). */
+  /** Write every dirty seat (one UPDATE each) and a changed stage (one meta row). */
   private flush(): void {
     for (const [seatNo, d] of this.dirty) {
       const s = this.seats.get(seatNo);
@@ -209,6 +245,10 @@ export class CompetitionRoom extends DurableObject<Env> {
       );
     }
     this.dirty.clear();
+    if (this.stageDirty) {
+      this.writeMeta({ stage: JSON.stringify(this.stage) });
+      this.stageDirty = false;
+    }
     if (this.flushTimer !== null) clearTimeout(this.flushTimer);
     this.flushTimer = null;
   }
@@ -293,6 +333,8 @@ export class CompetitionRoom extends DurableObject<Env> {
         created_at: now,
         purge_at: purgeAt,
         created_by: typeof createdBy === "string" ? createdBy : "",
+        names_shown: v.settings.namesShown ? 1 : 0,
+        schema: SCHEMA_VERSION,
       });
     });
     this.meta = {
@@ -305,6 +347,7 @@ export class CompetitionRoom extends DurableObject<Env> {
       purgeAt,
     };
     this.starter = v.decodedStarter;
+    this.stage = parseStoredStage(undefined, now);
     await this.rearm();
     return json(
       { ok: true, roomId: v.roomId, kind: v.kind, settings: v.settings, now: Date.now() },
@@ -335,6 +378,7 @@ export class CompetitionRoom extends DurableObject<Env> {
       settings: this.meta.settings,
       seatsTaken: this.seatsTaken(),
       starter: this.meta.starter,
+      stage: this.stage,
     });
     return new Response(null, { status: 101, webSocket: client });
   }
@@ -397,18 +441,22 @@ export class CompetitionRoom extends DurableObject<Env> {
     for (const s of this.sockets()) sendRaw(s, data);
   }
 
+  /** Whether `ws` may receive participant names (host, or names shown). */
+  private seesNames(ws: WebSocket): boolean {
+    return nameVisible({ host: this.att(ws).host === true, namesShown: this.meta!.settings.namesShown });
+  }
+
+  /** A `seat` frame; `name` only when `withName` (see `nameVisible`). */
   private seatMessage(
     s: SeatState,
     online: boolean,
     extra: { model?: string | null; thumb?: string | null } = {},
+    withName = true,
   ): Record<string, unknown> {
-    const msg: Record<string, unknown> = {
-      type: "seat",
-      seat: s.seat,
-      name: s.name,
-      online,
-      bricks: s.bricks,
-    };
+    const msg: Record<string, unknown> = { type: "seat", seat: s.seat, anon: s.anon };
+    if (withName) msg.name = s.name;
+    msg.online = online;
+    msg.bricks = s.bricks;
     if (extra.model) {
       msg.model = extra.model;
       if (s.modelAt !== null) msg.modelAt = s.modelAt;
@@ -418,6 +466,38 @@ export class CompetitionRoom extends DurableObject<Env> {
       if (s.thumbAt !== null) msg.thumbAt = s.thumbAt;
     }
     return msg;
+  }
+
+  /**
+   * Fan a `seat` frame out to the spectators, serialised once with and once
+   * without the name. `nameChanged`: a rename, which is pointless (and
+   * dropped) for sockets that may not see names.
+   */
+  private seatToSpectators(
+    s: SeatState,
+    online: boolean,
+    extra: { model?: string | null; thumb?: string | null } = {},
+    nameChanged = false,
+  ): void {
+    let named: string | null = null;
+    let anonymous: string | null = null;
+    for (const ws of this.spectators()) {
+      if (this.seesNames(ws)) {
+        named ??= JSON.stringify(this.seatMessage(s, online, extra, true));
+        sendRaw(ws, named);
+      } else if (!nameChanged) {
+        anonymous ??= JSON.stringify(this.seatMessage(s, online, extra, false));
+        sendRaw(ws, anonymous);
+      }
+    }
+  }
+
+  /** Every non-kicked seat's name, for a `names` frame. */
+  private allNames(): { seat: number; name: string }[] {
+    return [...this.seats.values()]
+      .filter((s) => !s.kicked)
+      .sort((a, b) => a.seat - b.seat)
+      .map((s) => ({ seat: s.seat, name: s.name }));
   }
 
   private countsMessage(except?: WebSocket): Record<string, unknown> {
@@ -514,8 +594,12 @@ export class CompetitionRoom extends DurableObject<Env> {
       case "start_now":
       case "end_now":
       case "extend":
+      case "names_set":
+      case "stage_set":
         if (att.role !== "spectator" || !att.host) return this.error(ws, "forbidden");
         if (msg.type === "kick") return this.kick(ws, msg.seat);
+        if (msg.type === "names_set") return this.namesSet(msg.shown);
+        if (msg.type === "stage_set") return this.stageSet(ws, msg.patch);
         return this.hostCommand(ws, msg.type, msg.type === "extend" ? msg.minutes : 0);
     }
   }
@@ -533,8 +617,10 @@ export class CompetitionRoom extends DurableObject<Env> {
     let seat: SeatState;
     const wasOnline = this.onlineSeats(ws);
     if (decision.action === "create") {
+      const used = [...this.seats.values()].filter((x) => !x.kicked).map((x) => x.anon);
       seat = {
         seat: decision.seat,
+        anon: pickAnon(used, meta.settings.maxParticipants),
         tokenHash,
         name: decision.name,
         kicked: false,
@@ -543,8 +629,9 @@ export class CompetitionRoom extends DurableObject<Env> {
         thumbAt: null,
       };
       this.sql().exec(
-        "INSERT INTO seats (seat, token_hash, name, joined_at, bricks) VALUES (?, ?, ?, ?, ?)",
+        "INSERT INTO seats (seat, anon, token_hash, name, joined_at, bricks) VALUES (?, ?, ?, ?, ?, ?)",
         seat.seat,
+        seat.anon,
         tokenHash,
         seat.name,
         now,
@@ -569,6 +656,7 @@ export class CompetitionRoom extends DurableObject<Env> {
     const joined: Record<string, unknown> = {
       type: "joined",
       seat: seat.seat,
+      anon: seat.anon,
       name: seat.name,
       resumed: decision.action === "resume",
       now,
@@ -581,7 +669,7 @@ export class CompetitionRoom extends DurableObject<Env> {
     }
     send(ws, joined);
     if (decision.action === "create" || !wasOnline.has(seat.seat)) {
-      this.toSpectators(this.seatMessage(seat, true));
+      this.seatToSpectators(seat, true);
       this.scheduleCounts();
     }
   }
@@ -594,6 +682,7 @@ export class CompetitionRoom extends DurableObject<Env> {
     }
     this.setAtt(ws, { ...this.att(ws), role: "spectator" });
     const online = this.onlineSeats();
+    const withName = this.seesNames(ws);
     const stored = new Map<number, { model: string | null; thumb: string | null }>();
     for (const r of this.sql().exec<{ seat: number; model: string | null; thumb: string | null }>(
       "SELECT seat, model, thumb FROM seats WHERE kicked = 0 ORDER BY seat",
@@ -609,7 +698,7 @@ export class CompetitionRoom extends DurableObject<Env> {
         this.seatMessage(s, online.has(s.seat), {
           model: d?.model ?? st?.model ?? null,
           thumb: d?.thumb ?? st?.thumb ?? null,
-        }),
+        }, withName),
       );
     }
     send(ws, this.countsMessage());
@@ -621,6 +710,8 @@ export class CompetitionRoom extends DurableObject<Env> {
     if (!constantTimeEqual(hash, this.meta!.hostKeyHash)) return this.error(ws, "forbidden");
     this.setAtt(ws, { ...att, host: true });
     send(ws, { type: "host_ok" });
+    // The spectate sync before host_auth was public; the host always gets names.
+    send(ws, { type: "names", shown: this.meta!.settings.namesShown, names: this.allNames() });
   }
 
   /**
@@ -682,7 +773,7 @@ export class CompetitionRoom extends DurableObject<Env> {
     this.dirty.set(seat.seat, { ...this.dirty.get(seat.seat), model: b64 });
     this.setAtt(ws, { ...att, lastModelAt: now });
     send(ws, { type: "accepted", ...ack, modelAt: now, bricks: seat.bricks });
-    this.toSpectators(this.seatMessage(seat, true, { model: b64 }));
+    this.seatToSpectators(seat, true, { model: b64 });
     this.scheduleFlush();
   }
 
@@ -695,7 +786,7 @@ export class CompetitionRoom extends DurableObject<Env> {
     seat.thumbAt = now;
     this.dirty.set(seat.seat, { ...this.dirty.get(seat.seat), thumb: t });
     this.setAtt(ws, { ...att, lastThumbAt: now });
-    this.toSpectators(this.seatMessage(seat, true, { thumb: t }));
+    this.seatToSpectators(seat, true, { thumb: t });
     this.scheduleFlush();
   }
 
@@ -705,7 +796,7 @@ export class CompetitionRoom extends DurableObject<Env> {
     if (name === null) return this.error(ws, "bad_request", { message: "name must be 1–24 characters" });
     seat.name = name;
     this.sql().exec("UPDATE seats SET name = ? WHERE seat = ?", name, seat.seat);
-    this.toSpectators(this.seatMessage(seat, this.onlineSeats().has(seat.seat)));
+    this.seatToSpectators(seat, this.onlineSeats().has(seat.seat), {}, true);
   }
 
   private kick(ws: WebSocket, seatNo: number): void {
@@ -719,9 +810,38 @@ export class CompetitionRoom extends DurableObject<Env> {
       tryClose(s, CLOSE_KICKED, "kicked");
     }
     this.toSpectators({ type: "seat_removed", seat: seatNo });
+    const unpinned = stageAfterKick(this.stage, seatNo, Date.now());
+    if (unpinned) this.setStage(unpinned);
     // Capacity changed: send counts right away rather than throttled.
     this.lastCountsAt = 0;
     this.scheduleCounts();
+  }
+
+  /** Host names toggle: written at once (privacy state is never coalesced). */
+  private namesSet(shown: boolean): void {
+    const meta = this.meta!;
+    if (meta.settings.namesShown !== shown) {
+      meta.settings = { ...meta.settings, namesShown: shown };
+      this.writeMeta({ names_shown: shown ? 1 : 0 });
+    }
+    const full = JSON.stringify({ type: "names", shown, names: this.allNames() });
+    const none = JSON.stringify({ type: "names", shown, names: [] });
+    for (const s of this.spectators()) sendRaw(s, this.seesNames(s) ? full : none);
+    this.toAll({ type: "settings", now: Date.now(), settings: meta.settings });
+  }
+
+  private stageSet(ws: WebSocket, patch: StagePatch): void {
+    const result = applyStageSet(this.stage, patch, { now: Date.now(), seats: [...this.seats.values()] });
+    if (!result.ok) return this.error(ws, result.code, { message: result.message });
+    this.setStage(result.stage);
+  }
+
+  /** Adopt a new stage: broadcast now, persist with the next flush (≤ 1 write per FLUSH_DELAY_MS). */
+  private setStage(stage: Stage): void {
+    this.stage = stage;
+    this.stageDirty = true;
+    this.toAll({ type: "stage", ...stage });
+    this.scheduleFlush();
   }
 
   private async hostCommand(
@@ -771,10 +891,11 @@ export class CompetitionRoom extends DurableObject<Env> {
       this.flush();
       const seat = this.seats.get(att.seat);
       if (!alreadyClosed && seat && !seat.kicked && this.seatSockets(att.seat, ws).length === 0) {
-        this.toSpectators(this.seatMessage(seat, false));
+        this.seatToSpectators(seat, false);
         this.scheduleCounts(ws);
       }
     } else if (att.role === "spectator") {
+      if (att.host && this.stageDirty) this.flush();
       this.scheduleCounts(ws);
     }
   }
@@ -801,6 +922,7 @@ export class CompetitionRoom extends DurableObject<Env> {
       this.starter = null;
       this.seats.clear();
       this.dirty.clear();
+      this.stageDirty = false;
       return;
     }
     await this.rearm();

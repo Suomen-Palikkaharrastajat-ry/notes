@@ -373,6 +373,7 @@ async function createCompetition(
         maxParticipants: v.settings.maxParticipants,
         startAt: v.settings.startAt,
         buildMinutes: v.settings.buildMinutes,
+        namesShown: v.settings.namesShown,
       },
       starter: v.starter,
       createdBy,

@@ -4,7 +4,9 @@
 // Spawns fresh local Workers (own --persist-to directories) on 127.0.0.1:
 //   8791 main suite (quota caps raised), 8792 quota caps (no TOTP),
 //   8793 TOTP gate (create edge limit raised via a generated config),
-//   8794 malformed TOTP secret, 8795 TOTP gate with the real config.
+//   8794 malformed TOTP secret, 8795 TOTP gate with the real config,
+//   8796 stage/names persistence across a Worker restart (same --persist-to)
+//   and a scripted legacy-room migration (the SQLite file rewritten offline).
 // COMPETITION_BASE_URL=http://host:port runs only the main suite against an
 // already running Worker (it must allow origin-less requests and have high
 // COMPETITION_MAX_ACTIVE / COMPETITION_DAILY_CREATES).
@@ -13,7 +15,8 @@
 // only trip where a test means them to.
 
 import { spawn, type ChildProcess } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { DatabaseSync } from "node:sqlite";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -75,6 +78,7 @@ interface CreateOpts {
   ip?: string;
   totp?: unknown;
   origin?: string;
+  namesShown?: boolean;
 }
 
 async function create(base: string, o: CreateOpts = {}) {
@@ -83,7 +87,12 @@ async function create(base: string, o: CreateOpts = {}) {
   const body: Record<string, unknown> = {
     roomId: id,
     hostKey,
-    settings: { maxParticipants: o.max ?? 10, startAt: o.startAt ?? Date.now(), buildMinutes: o.minutes ?? 10 },
+    settings: {
+      maxParticipants: o.max ?? 10,
+      startAt: o.startAt ?? Date.now(),
+      buildMinutes: o.minutes ?? 10,
+      ...(o.namesShown === undefined ? {} : { namesShown: o.namesShown }),
+    },
     starter: o.starter ?? FREE_EMPTY,
   };
   if (o.totp !== undefined) body.totp = o.totp;
@@ -125,6 +134,8 @@ const errOf = (code: string) => (m: Msg) => m.type === "error" && m.code === cod
 
 class Client {
   readonly queue: Msg[] = [];
+  /** Every text frame received, verbatim (for on-the-wire privacy checks). */
+  readonly raw: string[] = [];
   private waiters: { pred: (m: Msg) => boolean; resolve: (m: Msg) => void }[] = [];
   readonly closed: Promise<{ code: number; reason: string }>;
 
@@ -134,6 +145,7 @@ class Client {
     this.ws = ws;
     ws.addEventListener("message", (e) => {
       if (typeof e.data !== "string" || e.data === "pong") return;
+      this.raw.push(e.data);
       const m = JSON.parse(e.data) as Msg;
       const i = this.waiters.findIndex((w) => w.pred(m));
       if (i >= 0) this.waiters.splice(i, 1)[0].resolve(m);
@@ -783,6 +795,285 @@ async function testMisconfigured(base: string): Promise<void> {
 
 // ── Harness ─────────────────────────────────────────────────────────────────────
 
+/** No frame `c` received (from index `from` on) contains any of `names`. */
+function wireFree(c: Client, names: string[], from = 0): boolean {
+  return c.raw.slice(from).every((f) => names.every((n) => !f.includes(n)));
+}
+
+async function testNamesToggle(base: string): Promise<void> {
+  console.log("\n--- 18. Names toggle (hidden by default for new competitions; host always sees names) ---");
+  // Names with a space: base64 payloads can never contain them by accident.
+  const [AINO, BERTTA, BERTIL, CEA] = ["Aino K", "Bertta L", "Bertil M", "Cea N"];
+  const ALL = [AINO, BERTTA, BERTIL, CEA];
+  const legacy = await create(base);
+  check(legacy.json.settings?.namesShown === true, "create without namesShown → 201 settings.namesShown true (stage-1 clients)");
+  const badFlag = await create(base, { namesShown: "no" as unknown as boolean });
+  check(badFlag.status === 400 && badFlag.json.code === "bad_request", "namesShown not a boolean → 400 bad_request");
+  const created = await create(base, { namesShown: false, max: 10 });
+  check(created.status === 201 && created.json.settings.namesShown === false, "create with namesShown false → 201 echoes it");
+  const room = created.roomId;
+
+  const host = await spectator(base, room, created.hostKey);
+  check(host.welcome.settings.namesShown === false, "welcome.settings.namesShown false");
+  const hostNames0 = await host.c.next("names");
+  check(hostNames0.shown === false && Array.isArray(hostNames0.names) && hostNames0.names.length === 0, "host_ok is followed by names {shown:false, names:[]} (no seats yet)");
+  const viewer = await spectator(base, room);
+  const t1 = token();
+  const { c: p1, reply: j1 } = await participant(base, room, t1, AINO);
+  check(j1.type === "joined" && j1.name === AINO, "joined carries the participant's own name while hidden");
+  check(Number.isInteger(j1.anon) && j1.anon >= 1 && j1.anon <= 10, `joined carries anon 1..max (${j1.anon})`);
+  const { c: p2, reply: j2 } = await participant(base, room, token(), BERTTA);
+  check(j2.anon !== j1.anon && j2.anon >= 1 && j2.anon <= 10, "anon numbers are unique per seat");
+  const v1 = await viewer.c.next((m) => m.type === "seat" && m.seat === 1);
+  check(v1.name === undefined && v1.anon === j1.anon && v1.online === true, "non-host spectator: seat frame without name, with anon");
+  const h1 = await host.c.next((m) => m.type === "seat" && m.seat === 1);
+  check(h1.name === AINO && h1.anon === j1.anon, "host: seat frame with name and anon");
+  await host.c.next((m) => m.type === "seat" && m.seat === 2);
+  check((await viewer.c.next((m) => m.type === "seat" && m.seat === 2)).name === undefined, "…for every seat");
+  p1.send({ type: "model", b: FREE_A });
+  const vm = await viewer.c.next((m) => m.type === "seat" && m.model === FREE_A);
+  check(vm.name === undefined && vm.anon === j1.anon, "live model fan-out has no name for the non-host");
+  check((await host.c.next((m) => m.type === "seat" && m.model === FREE_A)).name === AINO, "…and the name for the host");
+
+  const late = await spectator(base, room);
+  check(late.welcome.settings.namesShown === false, "late spectator: welcome says names hidden");
+  check(late.seats.length === 2 && late.seats.every((x) => x.name === undefined && Number.isInteger(x.anon)), "late spectator sync: seats with anon, no names");
+  check(late.seats.find((x) => x.seat === 1)?.model === FREE_A, "…but with the model");
+
+  p2.send({ type: "rename", name: BERTIL });
+  check((await host.c.next((m) => m.type === "seat" && m.seat === 2)).name === BERTIL, "rename while hidden reaches the host");
+  check(await viewer.c.none((m) => m.type === "seat" && m.seat === 2, 500), "…and nothing reaches a non-host spectator");
+  const lateHost = await spectator(base, room, created.hostKey);
+  const lhn = await lateHost.c.next("names");
+  check(
+    lhn.shown === false && JSON.stringify(lhn.names) === JSON.stringify([{ seat: 1, name: AINO }, { seat: 2, name: BERTIL }]),
+    `a late host gets every name after host_ok (${JSON.stringify(lhn.names)})`,
+  );
+
+  viewer.c.send({ type: "names_set", shown: true });
+  check((await viewer.c.next("error")).code === "forbidden", "names_set from a non-host spectator → forbidden");
+  p1.send({ type: "names_set", shown: true });
+  check((await p1.next("error")).code === "forbidden", "names_set from a participant → forbidden");
+  host.c.send({ type: "names_set", shown: "yes" });
+  check((await host.c.next("error")).code === "bad_request", "names_set with a non-boolean → bad_request");
+  check(wireFree(viewer.c, ALL) && wireFree(late.c, ALL), "hidden: no name ever reached a non-host spectator on the wire");
+  check(wireFree(p1, [BERTTA, BERTIL]) && wireFree(p2, [AINO]), "hidden: no participant received another participant's name");
+
+  // Toggle on: every name to everyone.
+  host.c.send({ type: "names_set", shown: true });
+  const vn = await viewer.c.next("names");
+  check(
+    vn.shown === true && JSON.stringify(vn.names) === JSON.stringify([{ seat: 1, name: AINO }, { seat: 2, name: BERTIL }]),
+    `names on → non-host spectator gets names {shown:true, all names} (${JSON.stringify(vn)})`,
+  );
+  check((await late.c.next("names")).names.length === 2, "…every spectator does");
+  check((await viewer.c.next("settings")).settings.namesShown === true, "…followed by settings namesShown true");
+  check((await p1.next("settings")).settings.namesShown === true, "participants get settings namesShown true");
+  check((await host.c.next("names")).shown === true, "the host gets names too");
+  await host.c.next("settings");
+  await sleep(2100);
+  p1.send({ type: "model", b: FREE_B });
+  check((await viewer.c.next((m) => m.type === "seat" && m.model === FREE_B)).name === AINO, "names shown: live seat frames carry the name");
+  const shownLate = await spectator(base, room);
+  check(shownLate.welcome.settings.namesShown === true && shownLate.seats.some((x) => x.name === AINO), "names shown: late spectator sync carries names");
+  shownLate.c.close();
+
+  // Toggle off again: withheld again, everywhere.
+  const mark = viewer.c.raw.length;
+  const markLate = late.c.raw.length;
+  host.c.send({ type: "names_set", shown: false });
+  const off = await viewer.c.next("names");
+  check(off.shown === false && off.names.length === 0, "names off → non-host gets names {shown:false, names:[]}");
+  check((await viewer.c.next("settings")).settings.namesShown === false, "…and settings namesShown false");
+  const hoff = await host.c.next("names");
+  check(hoff.shown === false && hoff.names.length === 2, "the host still gets every name with shown:false");
+  p2.send({ type: "rename", name: CEA });
+  check((await host.c.next((m) => m.type === "seat" && m.seat === 2)).name === CEA, "rename after names off reaches the host");
+  check(await viewer.c.none((m) => m.type === "seat" && m.seat === 2, 500), "…but not a non-host spectator");
+  await sleep(2100); // model floor
+  p1.send({ type: "model", b: FREE_C });
+  check((await viewer.c.next((m) => m.type === "seat" && m.model === FREE_C)).name === undefined, "names off: live seat frames have no name again");
+  const offLate = await spectator(base, room);
+  check(offLate.seats.length === 2 && offLate.seats.every((x) => x.name === undefined), "names off: late spectator sync without names");
+  // A participant joining while hidden.
+  const { c: p3 } = await participant(base, room, token(), "Dan O");
+  await viewer.c.next((m) => m.type === "seat" && m.seat === 3);
+  check(
+    wireFree(viewer.c, [...ALL, "Dan O"], mark) && wireFree(late.c, [...ALL, "Dan O"], markLate) && wireFree(offLate.c, [...ALL, "Dan O"]),
+    "names off again: no name reached a non-host spectator after the toggle",
+  );
+
+  // Kick while hidden: no name in seat_removed.
+  host.c.send({ type: "kick", seat: 3 });
+  const rem = await viewer.c.next("seat_removed");
+  check(rem.seat === 3 && rem.name === undefined, "seat_removed carries no name");
+  check(wireFree(viewer.c, ["Dan O"]), "…and the kicked name never reached the non-host");
+
+  // A resumed participant still gets its own name.
+  const { reply: back } = await participant(base, room, t1);
+  check(back.type === "joined" && back.name === AINO && back.anon === j1.anon, "resumed participant: own name and the same anon");
+  for (const c of [p1, p2, p3, viewer.c, late.c, offLate.c, host.c, lateHost.c]) c.close();
+}
+
+async function testStage(base: string): Promise<void> {
+  console.log("\n--- 19. Stage (host-driven presentation state, spotlight) ---");
+  const created = await create(base, { namesShown: false });
+  const room = created.roomId;
+  const host = await spectator(base, room, created.hostKey);
+  const st0 = host.welcome.stage;
+  check(
+    st0 && st0.v === 0 && st0.view === "grid" && st0.spotlight.seat === null && st0.spotlight.intervalMs === 15000 && typeof st0.spotlight.since === "number",
+    `welcome.stage default (${JSON.stringify(st0)})`,
+  );
+  const viewer = await spectator(base, room);
+  const { c: p1 } = await participant(base, room, token(), "Pia");
+  const { c: p2 } = await participant(base, room, token(), "Ron");
+
+  viewer.c.send({ type: "stage_set", view: "spotlight" });
+  check((await viewer.c.next("error")).code === "forbidden", "stage_set from a non-host spectator → forbidden");
+  p1.send({ type: "stage_set", view: "spotlight" });
+  check((await p1.next("error")).code === "forbidden", "stage_set from a participant → forbidden");
+  for (const bad of [{}, { view: "vote" }, { intervalMs: 10000 }, { spotlightSeat: 99 }, { spotlightSeat: "1" }]) {
+    await sleep(150); // stay inside the host socket's burst budget (10 frames, +10/s)
+    host.c.send({ type: "stage_set", ...bad });
+    check((await host.c.next("error")).code === "bad_request", `stage_set ${JSON.stringify(bad)} → bad_request`);
+  }
+  check(await viewer.c.none("stage", 300), "rejected stage_set broadcasts nothing");
+
+  await sleep(1000); // refill the burst budget
+  const before = Date.now();
+  host.c.send({ type: "stage_set", view: "spotlight", spotlightSeat: 2 });
+  const sv = await viewer.c.next("stage");
+  check(
+    sv.v === 1 && sv.view === "spotlight" && sv.spotlight.seat === 2 && sv.spotlight.since >= before - 1000 && sv.spotlight.intervalMs === 15000,
+    `stage → non-host spectator (${JSON.stringify(sv)})`,
+  );
+  check(JSON.stringify(await p1.next("stage")) === JSON.stringify(sv), "…to participants");
+  check(JSON.stringify(await host.c.next("stage")) === JSON.stringify(sv), "…and to the host");
+  const late = await spectator(base, room);
+  check(JSON.stringify({ type: "stage", ...late.welcome.stage }) === JSON.stringify(sv), "a late joiner's welcome.stage is the current stage");
+
+  await sleep(20);
+  host.c.send({ type: "stage_set", spotlightSeat: null, intervalMs: 8000 });
+  const auto = await viewer.c.next("stage");
+  check(
+    auto.v === 2 && auto.view === "spotlight" && auto.spotlight.seat === null && auto.spotlight.intervalMs === 8000 && auto.spotlight.since > sv.spotlight.since,
+    "auto-cycle: interval 8 s, since reset",
+  );
+  host.c.send({ type: "stage_set", view: "grid" });
+  const g = await viewer.c.next("stage");
+  check(g.v === 3 && g.view === "grid" && g.spotlight.since === auto.spotlight.since, "a view change keeps the spotlight clock");
+
+  host.c.send({ type: "stage_set", spotlightSeat: 1 });
+  check((await viewer.c.next("stage")).spotlight.seat === 1, "pin seat 1");
+  host.c.send({ type: "kick", seat: 1 });
+  const unpinned = await viewer.c.next("stage");
+  check(unpinned.v === 5 && unpinned.spotlight.seat === null, "kicking the pinned seat unpins it (stage broadcast)");
+  host.c.send({ type: "stage_set", spotlightSeat: 1 });
+  check((await host.c.next("error")).code === "bad_request", "pinning a kicked seat → bad_request");
+
+  // The host's close flushes the coalesced stage.
+  await sleep(500);
+  host.c.send({ type: "stage_set", view: "spotlight", spotlightSeat: 2, intervalMs: 30000 });
+  const last = await viewer.c.next("stage");
+  for (const c of [p1, p2, viewer.c, late.c, host.c]) c.close();
+  await sleep(1500);
+  const again = await spectator(base, room);
+  check(JSON.stringify({ type: "stage", ...again.welcome.stage }) === JSON.stringify(last), "after every socket closed, a new spectator gets the last stage");
+  check(again.seats.length === 1 && again.seats[0].name === undefined, "…and names are still withheld");
+  again.c.close();
+}
+
+/** The miniflare SQLite file of the room whose meta.room_id is `room`. */
+function roomDb(persist: string, room: string): string {
+  const files: string[] = [];
+  const walk = (d: string) => {
+    for (const f of readdirSync(d)) {
+      const p = join(d, f);
+      if (statSync(p).isDirectory()) walk(p);
+      else if (p.endsWith(".sqlite")) files.push(p);
+    }
+  };
+  walk(persist);
+  for (const f of files) {
+    const db = new DatabaseSync(f);
+    try {
+      const row = db.prepare("SELECT value FROM meta WHERE key = 'room_id'").get() as { value?: string } | undefined;
+      if (row?.value === room) return f;
+    } catch {
+      /* not a competition room */
+    } finally {
+      db.close();
+    }
+  }
+  throw new Error(`no SQLite file for room ${room} under ${persist}`);
+}
+
+async function testRestart(port: number, instances: Instance[]): Promise<void> {
+  console.log("\n--- 20. Stage + names across a Worker restart; legacy-room migration ---");
+  const persist = mkdtempSync(join(tmpdir(), "competition-restart-"));
+  instances.push({ base: "", stop: () => rmSync(persist, { recursive: true, force: true }) });
+  const vars = { COMPETITION_MAX_ACTIVE: "1000", COMPETITION_DAILY_CREATES: "1000" };
+  let w = await startWorker(port, vars, undefined, persist);
+  instances.push(w);
+  // Room A: the stage is written by the 10 s flush timer while the host stays connected.
+  const a = await create(w.base, { namesShown: false });
+  const hostA = await spectator(w.base, a.roomId, a.hostKey);
+  const { reply: ja } = await participant(w.base, a.roomId, token(), "Aada P");
+  hostA.c.send({ type: "stage_set", view: "spotlight", spotlightSeat: 1, intervalMs: 30000 });
+  const stA = await hostA.c.next("stage");
+  // Room B: names turned on; the stage is written when the host socket closes.
+  const b = await create(w.base, { namesShown: false });
+  const hostB = await spectator(w.base, b.roomId, b.hostKey);
+  const { c: pb } = await participant(w.base, b.roomId, token(), "Bea Q");
+  hostB.c.send({ type: "names_set", shown: true });
+  await hostB.c.next("settings");
+  hostB.c.send({ type: "stage_set", view: "spotlight" });
+  const stB = await hostB.c.next("stage");
+  // Room C: turned into a pre-stage-2 ("legacy") room offline below.
+  const c = await create(w.base);
+  const { c: pc } = await participant(w.base, c.roomId, token(), "Cid R");
+  pb.close();
+  hostB.c.close();
+  pc.close();
+  await sleep(11000); // > FLUSH_DELAY_MS, room A's host still connected
+  w.stop();
+  for (let i = 0; i < 40 && (await isUp(w.base)); i++) await sleep(250);
+  await sleep(1500); // let workerd release its SQLite files
+
+  // Rewrite room C as a pre-stage-2 build left it: no anon column, no schema/names_shown/stage keys.
+  const dbFile = roomDb(persist, c.roomId);
+  const db = new DatabaseSync(dbFile);
+  db.exec("ALTER TABLE seats DROP COLUMN anon");
+  db.exec("DELETE FROM meta WHERE key IN ('schema', 'names_shown', 'stage')");
+  db.close();
+
+  w = await startWorker(port, vars, undefined, persist);
+  instances.push(w);
+  const sa = await spectator(w.base, a.roomId);
+  check(
+    JSON.stringify({ type: "stage", ...sa.welcome.stage }) === JSON.stringify(stA),
+    `restart: room A's stage (timer flush, host connected) survived (${JSON.stringify(sa.welcome.stage)} vs ${JSON.stringify(stA)})`,
+  );
+  check(sa.welcome.settings.namesShown === false && sa.seats.length === 1 && sa.seats[0].name === undefined, "restart: room A's names are still hidden");
+  check(sa.seats[0].anon === ja.anon, "restart: anon is stable");
+  check(wireFree(sa.c, ["Aada P"]), "restart: no name on the wire to the spectator");
+  const ha = await spectator(w.base, a.roomId, a.hostKey);
+  check((await ha.c.next("names")).names[0]?.name === "Aada P", "restart: the host still gets the name");
+  const sb = await spectator(w.base, b.roomId);
+  check(JSON.stringify({ type: "stage", ...sb.welcome.stage }) === JSON.stringify(stB), "restart: room B's stage (written on host close) survived");
+  check(sb.welcome.settings.namesShown === true && sb.seats[0]?.name === "Bea Q", "restart: room B's names stay shown");
+  const sc = await spectator(w.base, c.roomId);
+  check(
+    sc.welcome.settings.namesShown === true && sc.seats[0]?.name === "Cid R" && sc.seats[0]?.anon === 1,
+    "legacy room: migrated on load (names shown, anon = seat)",
+  );
+  check(sc.welcome.stage?.v === 0 && sc.welcome.stage.view === "grid", "legacy room: default stage");
+  const { reply: jc } = await participant(w.base, c.roomId, token(), "Dee S");
+  check(jc.type === "joined" && jc.seat === 2 && Number.isInteger(jc.anon) && jc.anon !== 1, "legacy room: a new seat gets a fresh, unique anon");
+  for (const x of [sa.c, ha.c, sb.c, sc.c]) x.close();
+}
+
 interface Instance {
   base: string;
   stop: () => void;
@@ -796,10 +1087,16 @@ async function isUp(base: string): Promise<boolean> {
   }
 }
 
-async function startWorker(port: number, vars: Record<string, string>, createLimit?: number): Promise<Instance> {
+async function startWorker(
+  port: number,
+  vars: Record<string, string>,
+  createLimit?: number,
+  keepPersist?: string,
+): Promise<Instance> {
   const base = `http://127.0.0.1:${port}`;
   if (await isUp(base)) throw new Error(`port ${port} is already in use`);
-  const persist = mkdtempSync(join(tmpdir(), "competition-test-"));
+  // `keepPersist`: reuse this directory and leave its removal to the caller (restart tests).
+  const persist = keepPersist ?? mkdtempSync(join(tmpdir(), "competition-test-"));
   const args = ["wrangler", "dev", "--port", String(port), "--ip", "127.0.0.1", "--persist-to", persist];
   if (createLimit !== undefined) {
     // A copy of wrangler.toml with a raised per-IP create limit (to test the
@@ -821,7 +1118,7 @@ async function startWorker(port: number, vars: Record<string, string>, createLim
     } catch {
       /* gone */
     }
-    rmSync(persist, { recursive: true, force: true });
+    if (!keepPersist) rmSync(persist, { recursive: true, force: true });
   };
   const start = Date.now();
   while (Date.now() - start < 30000) {
@@ -850,7 +1147,10 @@ async function run(): Promise<void> {
     await testWaitingAndStartNow(main.base);
     await testExtend(main.base);
     await testSocketLimits(main.base);
+    await testNamesToggle(main.base);
+    await testStage(main.base);
     if (!external) {
+      await testRestart(8796, instances);
       const quota = await startWorker(8792, { COMPETITION_MAX_ACTIVE: "2", COMPETITION_DAILY_CREATES: "3" });
       instances.push(quota);
       await testQuota(quota.base);
@@ -876,7 +1176,7 @@ async function run(): Promise<void> {
     process.exitCode = 1;
   } finally {
     for (const c of sockets) c.close();
-    for (const i of instances) i.stop();
+    for (const i of [...instances].reverse()) i.stop();
     setTimeout(() => process.exit(process.exitCode ?? 0), 200);
   }
 }

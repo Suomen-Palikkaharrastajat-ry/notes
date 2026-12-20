@@ -13,27 +13,34 @@ import {
   PURGE_AFTER_MS,
   PURGE_UNUSED_AFTER_MS,
   applyHostCommand,
+  applyStageSet,
   checkThrottle,
   constantTimeEqual,
   decideJoin,
   decideQuota,
+  defaultStage,
   limiterKey,
+  nameVisible,
   newBudget,
   nextAlarm,
   normaliseRoomId,
   parseClientMessage,
   parseLimit,
+  parseStoredStage,
   phaseAt,
+  pickAnon,
   purgeAtFor,
   sanitizeName,
   sha256Hex,
   spendMessage,
+  stageAfterKick,
   updatesClosed,
   utcDayStart,
   validateCreate,
   type SeatSummary,
   type Settings,
   type SocketBudget,
+  type Stage,
 } from "../src/competition-logic.ts";
 import { encodePayload } from "./payload-encoder.ts";
 
@@ -67,7 +74,13 @@ test("validateCreate: accepts and normalises", () => {
   assert.ok(r.ok);
   assert.equal(r.value.roomId, "K7P2X4Q");
   assert.equal(r.value.kind, "free");
-  assert.deepEqual(r.value.settings, { maxParticipants: 20, startAt: NOW, endAt: NOW + 15 * 60000, buildMinutes: 15 });
+  assert.deepEqual(r.value.settings, {
+    maxParticipants: 20,
+    startAt: NOW,
+    endAt: NOW + 15 * 60000,
+    buildMinutes: 15,
+    namesShown: true,
+  });
   const set = validateCreate(body({ starter: SET }), NOW);
   assert.ok(set.ok);
   assert.equal(set.value.kind, "set");
@@ -275,7 +288,7 @@ test("parseClientMessage: model/thumb seq and frame refs", () => {
   });
 });
 
-const SETTINGS: Settings = { maxParticipants: 2, startAt: 1000, endAt: 2000, buildMinutes: 1 };
+const SETTINGS: Settings = { maxParticipants: 2, startAt: 1000, endAt: 2000, buildMinutes: 1, namesShown: true };
 const seat = (n: number, hash: string, kicked = false): SeatSummary => ({ seat: n, tokenHash: hash, name: `p${n}`, kicked });
 
 test("decideJoin", () => {
@@ -449,4 +462,129 @@ test("AttemptLedger: atomic pre-charge, refund, rolling window (CR-1)", () => {
   assert.ok(l.blocked("ip", 3600_999));
   assert.ok(!l.blocked("ip", 3601_001));
   assert.equal(l.globalCount(3602_001), 0);
+});
+
+// ── Phase 2 stage 2: names toggle, stage, anon ───────────────────────────────
+
+test("validateCreate: settings.namesShown (absent → shown, explicit false → hidden)", () => {
+  const absent = validateCreate(body(), NOW);
+  assert.ok(absent.ok && absent.value.settings.namesShown === true);
+  const hidden = validateCreate(body({}, { namesShown: false }), NOW);
+  assert.ok(hidden.ok && hidden.value.settings.namesShown === false);
+  const shown = validateCreate(body({}, { namesShown: true }), NOW);
+  assert.ok(shown.ok && shown.value.settings.namesShown === true);
+  for (const bad of ["no", 0, null, 1]) {
+    assert.equal(code(validateCreate(body({}, { namesShown: bad }), NOW)), "bad_request", `namesShown ${bad}`);
+  }
+});
+
+test("applyHostCommand keeps namesShown", () => {
+  const s: Settings = { ...SETTINGS, namesShown: false };
+  const r = applyHostCommand("extend", s, 1500, 5);
+  assert.ok(r.ok && r.settings.namesShown === false);
+});
+
+test("parseClientMessage: names_set and stage_set", () => {
+  const p = (o: unknown) => parseClientMessage(JSON.stringify(o));
+  const bad = (o: unknown) => {
+    const r = p(o);
+    return !r.ok && !r.ignore ? r.code : "ok";
+  };
+  assert.deepEqual(p({ type: "names_set", shown: true }), { ok: true, msg: { type: "names_set", shown: true } });
+  assert.deepEqual(p({ type: "names_set", shown: false }), { ok: true, msg: { type: "names_set", shown: false } });
+  assert.equal(bad({ type: "names_set" }), "bad_request");
+  assert.equal(bad({ type: "names_set", shown: "yes" }), "bad_request");
+
+  assert.deepEqual(p({ type: "stage_set", view: "spotlight" }), {
+    ok: true,
+    msg: { type: "stage_set", patch: { view: "spotlight" } },
+  });
+  assert.deepEqual(p({ type: "stage_set", view: "grid", spotlightSeat: null, intervalMs: 8000 }), {
+    ok: true,
+    msg: { type: "stage_set", patch: { view: "grid", spotlightSeat: null, intervalMs: 8000 } },
+  });
+  assert.deepEqual(p({ type: "stage_set", spotlightSeat: 3 }), {
+    ok: true,
+    msg: { type: "stage_set", patch: { spotlightSeat: 3 } },
+  });
+  for (const o of [
+    { type: "stage_set" },
+    { type: "stage_set", view: "vote" },
+    { type: "stage_set", view: "reveal" },
+    { type: "stage_set", spotlightSeat: 0 },
+    { type: "stage_set", spotlightSeat: 1.5 },
+    { type: "stage_set", spotlightSeat: "1" },
+    { type: "stage_set", intervalMs: 10000 },
+    { type: "stage_set", intervalMs: "8000" },
+  ]) {
+    assert.equal(bad(o), "bad_request", JSON.stringify(o));
+  }
+});
+
+test("applyStageSet: view, pin, interval, since reset, unknown/kicked seat", () => {
+  const seats = [
+    { seat: 1, kicked: false },
+    { seat: 2, kicked: true },
+  ];
+  const s0 = defaultStage(100);
+  assert.deepEqual(s0, { v: 0, view: "grid", spotlight: { seat: null, since: 100, intervalMs: 15000 } });
+
+  const view = applyStageSet(s0, { view: "spotlight" }, { now: 500, seats });
+  assert.ok(view.ok);
+  assert.deepEqual(view.stage, { v: 1, view: "spotlight", spotlight: { seat: null, since: 100, intervalMs: 15000 } });
+
+  const pin = applyStageSet(view.stage, { spotlightSeat: 1 }, { now: 600, seats });
+  assert.ok(pin.ok);
+  assert.deepEqual(pin.stage, { v: 2, view: "spotlight", spotlight: { seat: 1, since: 600, intervalMs: 15000 } });
+
+  const auto = applyStageSet(pin.stage, { spotlightSeat: null, intervalMs: 30000 }, { now: 700, seats });
+  assert.ok(auto.ok);
+  assert.deepEqual(auto.stage.spotlight, { seat: null, since: 700, intervalMs: 30000 });
+  assert.equal(auto.stage.v, 3);
+
+  for (const seat of [2, 9]) {
+    const r = applyStageSet(s0, { spotlightSeat: seat }, { now: 800, seats });
+    assert.ok(!r.ok && r.code === "bad_request", `seat ${seat}`);
+  }
+  // Immutability: the input stage is untouched.
+  assert.deepEqual(s0, defaultStage(100));
+});
+
+test("stageAfterKick: unpins only the pinned seat", () => {
+  const pinned: Stage = { v: 4, view: "spotlight", spotlight: { seat: 2, since: 10, intervalMs: 8000 } };
+  assert.equal(stageAfterKick(pinned, 3, 99), null);
+  assert.deepEqual(stageAfterKick(pinned, 2, 99), {
+    v: 5,
+    view: "spotlight",
+    spotlight: { seat: null, since: 99, intervalMs: 8000 },
+  });
+  assert.equal(stageAfterKick(defaultStage(0), 1, 99), null);
+});
+
+test("parseStoredStage: round trip, defaults on garbage", () => {
+  const st: Stage = { v: 7, view: "spotlight", spotlight: { seat: 3, since: 1234, intervalMs: 8000 } };
+  assert.deepEqual(parseStoredStage(JSON.stringify(st), 0), st);
+  assert.deepEqual(parseStoredStage(undefined, 55), defaultStage(55));
+  assert.deepEqual(parseStoredStage("{not json", 55), defaultStage(55));
+  assert.deepEqual(parseStoredStage("[]", 55), defaultStage(55));
+  assert.deepEqual(
+    parseStoredStage(JSON.stringify({ v: -1, view: "vote", spotlight: { seat: "x", since: "y", intervalMs: 1 } }), 55),
+    defaultStage(55),
+  );
+});
+
+test("nameVisible: host always, others only while shown", () => {
+  assert.equal(nameVisible({ host: true, namesShown: false }), true);
+  assert.equal(nameVisible({ host: false, namesShown: false }), false);
+  assert.equal(nameVisible({ host: false, namesShown: true }), true);
+});
+
+test("pickAnon: unique, within 1..max, fallback above the range", () => {
+  const used: number[] = [];
+  for (let i = 0; i < 20; i++) used.push(pickAnon(used, 20));
+  assert.deepEqual([...used].sort((a, b) => a - b), Array.from({ length: 20 }, (_, i) => i + 1));
+  assert.equal(pickAnon([1, 2, 3], 3), 4);
+  assert.equal(pickAnon([], 5, () => 0), 1);
+  assert.equal(pickAnon([], 5, () => 0.9999), 5);
+  assert.equal(pickAnon([2, 4], 5, () => 0.5), 3); // free [1,3,5], index 1
 });

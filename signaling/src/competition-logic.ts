@@ -67,6 +67,11 @@ export interface Settings {
   startAt: number;
   endAt: number;
   buildMinutes: number;
+  /**
+   * Whether non-host sockets receive participant names (phase 2 stage 2, the
+   * host's names toggle). Absent at create → true (stage-1 clients need names).
+   */
+  namesShown: boolean;
 }
 
 export type Phase = "waiting" | "building" | "ended";
@@ -158,6 +163,9 @@ export function validateCreate(body: unknown, now: number): CreateResult {
   if (!isIntIn(s.startAt, now - START_PAST_SLACK_MS, now + START_FUTURE_MAX_MS)) {
     return bad("settings.startAt must be an integer between now − 15 min and now + 7 days");
   }
+  if (s.namesShown !== undefined && typeof s.namesShown !== "boolean") {
+    return bad("settings.namesShown must be a boolean");
+  }
   if (typeof body.starter !== "string" || body.starter.length > MAX_MODEL_B64) {
     return bad(`starter must be base64 of at most ${MAX_MODEL_B64} characters`);
   }
@@ -205,6 +213,7 @@ export function validateCreate(body: unknown, now: number): CreateResult {
         startAt,
         endAt: startAt + buildMinutes * 60000,
         buildMinutes,
+        namesShown: s.namesShown !== false,
       },
       starter: bytesToBase64(bytes),
       decodedStarter: decoded,
@@ -463,7 +472,9 @@ export type ClientMessage =
   | { type: "kick"; seat: number }
   | { type: "start_now" }
   | { type: "end_now" }
-  | { type: "extend"; minutes: number };
+  | { type: "extend"; minutes: number }
+  | { type: "names_set"; shown: boolean }
+  | { type: "stage_set"; patch: StagePatch };
 
 export type ParseResult =
   | { ok: true; msg: ClientMessage }
@@ -574,6 +585,14 @@ export function parseClientMessage(raw: string | ArrayBuffer): ParseResult {
         return err("bad_request", `minutes must be an integer 1–${EXTEND_MAX_MINUTES}`);
       }
       return { ok: true, msg: { type: "extend", minutes: v.minutes } };
+    case "names_set":
+      if (typeof v.shown !== "boolean") return err("bad_request", "shown must be a boolean");
+      return { ok: true, msg: { type: "names_set", shown: v.shown } };
+    case "stage_set": {
+      const patch = parseStagePatch(v);
+      if (typeof patch === "string") return err("bad_request", patch);
+      return { ok: true, msg: { type: "stage_set", patch } };
+    }
     default:
       return err("bad_request", `unknown message type ${JSON.stringify(v.type).slice(0, 40)}`);
   }
@@ -653,4 +672,129 @@ export function applyHostCommand(
     ok: true,
     settings: { ...settings, endAt: settings.endAt + minutes * 60000, buildMinutes: settings.buildMinutes + minutes },
   };
+}
+
+// ── Stage, spotlight, names (phase 2 stage 2) ─────────────────────────────────
+
+export const STAGE_VIEWS = ["grid", "spotlight"] as const;
+export type StageView = (typeof STAGE_VIEWS)[number];
+export const SPOTLIGHT_INTERVALS = [8000, 15000, 30000] as const;
+export const DEFAULT_SPOTLIGHT_INTERVAL = 15000;
+
+/**
+ * Host-driven presentation state, broadcast to every socket. With
+ * `spotlight.seat = null` clients rotate through the eligible seats themselves:
+ * `eligible[floor((serverNow − since) / intervalMs) mod n]` (phase 2 E2).
+ */
+export interface Stage {
+  v: number;
+  view: StageView;
+  spotlight: { seat: number | null; since: number; intervalMs: number };
+}
+
+export interface StagePatch {
+  view?: StageView;
+  spotlightSeat?: number | null;
+  intervalMs?: number;
+}
+
+export function defaultStage(since: number): Stage {
+  return { v: 0, view: "grid", spotlight: { seat: null, since, intervalMs: DEFAULT_SPOTLIGHT_INTERVAL } };
+}
+
+/** Shape-check a `stage_set` frame; a string is the error message. */
+export function parseStagePatch(v: Record<string, unknown>): StagePatch | string {
+  const patch: StagePatch = {};
+  if (v.view !== undefined) {
+    if (!(STAGE_VIEWS as readonly unknown[]).includes(v.view)) return `view must be one of ${STAGE_VIEWS.join(", ")}`;
+    patch.view = v.view as StageView;
+  }
+  if (v.spotlightSeat !== undefined) {
+    if (v.spotlightSeat !== null && !isIntIn(v.spotlightSeat, 1, Number.MAX_SAFE_INTEGER)) {
+      return "spotlightSeat must be a positive integer or null";
+    }
+    patch.spotlightSeat = v.spotlightSeat as number | null;
+  }
+  if (v.intervalMs !== undefined) {
+    if (!(SPOTLIGHT_INTERVALS as readonly unknown[]).includes(v.intervalMs)) {
+      return `intervalMs must be one of ${SPOTLIGHT_INTERVALS.join(", ")}`;
+    }
+    patch.intervalMs = v.intervalMs as number;
+  }
+  if (Object.keys(patch).length === 0) return "stage_set needs view, spotlightSeat or intervalMs";
+  return patch;
+}
+
+/**
+ * Apply a host `stage_set`. A pinned seat must exist and not be kicked.
+ * Setting the seat or the interval restarts the rotation clock (`since = now`).
+ */
+export function applyStageSet(
+  stage: Stage,
+  patch: StagePatch,
+  ctx: { now: number; seats: readonly { seat: number; kicked: boolean }[] },
+): { ok: true; stage: Stage } | { ok: false; code: "bad_request"; message: string } {
+  const spotlight = { ...stage.spotlight };
+  if (patch.spotlightSeat !== undefined) {
+    if (patch.spotlightSeat !== null && !ctx.seats.some((s) => s.seat === patch.spotlightSeat && !s.kicked)) {
+      return { ok: false, code: "bad_request", message: `no seat ${patch.spotlightSeat}` };
+    }
+    spotlight.seat = patch.spotlightSeat;
+    spotlight.since = ctx.now;
+  }
+  if (patch.intervalMs !== undefined) {
+    spotlight.intervalMs = patch.intervalMs;
+    spotlight.since = ctx.now;
+  }
+  return { ok: true, stage: { v: stage.v + 1, view: patch.view ?? stage.view, spotlight } };
+}
+
+/** The stage after `seat` was kicked: unpinned (and re-timed) if it was pinned, else null (unchanged). */
+export function stageAfterKick(stage: Stage, seat: number, now: number): Stage | null {
+  if (stage.spotlight.seat !== seat) return null;
+  return { ...stage, v: stage.v + 1, spotlight: { ...stage.spotlight, seat: null, since: now } };
+}
+
+/** A stored stage (JSON) with every field checked; the default on anything malformed. */
+export function parseStoredStage(raw: string | undefined, fallbackSince: number): Stage {
+  const fallback = defaultStage(fallbackSince);
+  if (raw === undefined) return fallback;
+  let v: unknown;
+  try {
+    v = JSON.parse(raw);
+  } catch {
+    return fallback;
+  }
+  if (!isRecord(v) || !isRecord(v.spotlight)) return fallback;
+  const sp = v.spotlight;
+  const seat = sp.seat === null || isIntIn(sp.seat, 1, Number.MAX_SAFE_INTEGER) ? (sp.seat as number | null) : null;
+  return {
+    v: isIntIn(v.v, 0, Number.MAX_SAFE_INTEGER) ? v.v : 0,
+    view: (STAGE_VIEWS as readonly unknown[]).includes(v.view) ? (v.view as StageView) : "grid",
+    spotlight: {
+      seat,
+      since: isIntIn(sp.since, 0, Number.MAX_SAFE_INTEGER) ? sp.since : fallbackSince,
+      intervalMs: (SPOTLIGHT_INTERVALS as readonly unknown[]).includes(sp.intervalMs)
+        ? (sp.intervalMs as number)
+        : DEFAULT_SPOTLIGHT_INTERVAL,
+    },
+  };
+}
+
+/** Whether a socket may see participant names: the host always, everyone else only while shown. */
+export function nameVisible(args: { host: boolean; namesShown: boolean }): boolean {
+  return args.host || args.namesShown;
+}
+
+/**
+ * A random display number for a new seat (phase 2 E4): 1..max, unique among
+ * `used` (the non-kicked seats' numbers). Past the range (can't happen while
+ * capacity holds) the next number above the largest used one.
+ */
+export function pickAnon(used: Iterable<number>, max: number, rand: () => number = Math.random): number {
+  const taken = new Set(used);
+  const free: number[] = [];
+  for (let n = 1; n <= max; n++) if (!taken.has(n)) free.push(n);
+  if (free.length === 0) return Math.max(0, ...taken) + 1;
+  return free[Math.min(free.length - 1, Math.floor(rand() * free.length))];
 }
