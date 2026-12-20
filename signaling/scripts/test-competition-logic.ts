@@ -296,11 +296,50 @@ test("decideJoin", () => {
 });
 
 test("applyHostCommand", () => {
-  assert.deepEqual(applyHostCommand("start_now", SETTINGS, 500), { ...SETTINGS, startAt: 500, endAt: 500 + 60000 });
-  assert.equal(applyHostCommand("start_now", SETTINGS, 1500), null);
-  assert.deepEqual(applyHostCommand("end_now", SETTINGS, 1500), { ...SETTINGS, endAt: 1500 });
-  assert.equal(applyHostCommand("end_now", SETTINGS, 500), null);
-  assert.equal(applyHostCommand("end_now", SETTINGS, 2500), null);
+  const notOk = (code: string) => (r: ReturnType<typeof applyHostCommand>) => !r.ok && r.code === code;
+  assert.deepEqual(applyHostCommand("start_now", SETTINGS, 500), {
+    ok: true,
+    settings: { ...SETTINGS, startAt: 500, endAt: 500 + 60000 },
+  });
+  assert.ok(notOk("invalid_state")(applyHostCommand("start_now", SETTINGS, 1500)));
+  assert.deepEqual(applyHostCommand("end_now", SETTINGS, 1500), { ok: true, settings: { ...SETTINGS, endAt: 1500 } });
+  assert.ok(notOk("invalid_state")(applyHostCommand("end_now", SETTINGS, 500)));
+  assert.ok(notOk("invalid_state")(applyHostCommand("end_now", SETTINGS, 2500)));
+});
+
+test("applyHostCommand extend", () => {
+  const notOk = (code: string) => (r: ReturnType<typeof applyHostCommand>) => !r.ok && r.code === code;
+  // Building: endAt and buildMinutes grow, startAt stays.
+  assert.deepEqual(applyHostCommand("extend", SETTINGS, 1500, 5), {
+    ok: true,
+    settings: { ...SETTINGS, endAt: SETTINGS.endAt + 300000, buildMinutes: SETTINGS.buildMinutes + 5 },
+  });
+  // Exactly at endAt is still building.
+  assert.ok(applyHostCommand("extend", SETTINGS, SETTINGS.endAt, 1).ok);
+  // Waiting / ended → invalid_state (no reopening after the end).
+  assert.ok(notOk("invalid_state")(applyHostCommand("extend", SETTINGS, 500, 5)));
+  assert.ok(notOk("invalid_state")(applyHostCommand("extend", SETTINGS, SETTINGS.endAt + 1, 5)));
+  // The 120-minute cap.
+  const long = (m: number): Settings => ({ ...SETTINGS, startAt: 0, endAt: m * 60000, buildMinutes: m });
+  assert.ok(notOk("limit_reached")(applyHostCommand("extend", long(116), 1000, 5)));
+  const ok = applyHostCommand("extend", long(115), 1000, 5);
+  assert.ok(ok.ok && ok.settings.buildMinutes === 120 && ok.settings.endAt === 120 * 60000);
+  assert.ok(notOk("limit_reached")(applyHostCommand("extend", long(120), 1000, 1)));
+  // Ended beats the cap.
+  assert.ok(notOk("invalid_state")(applyHostCommand("extend", long(120), 120 * 60000 + 1, 1)));
+});
+
+test("parseClientMessage extend", () => {
+  assert.deepEqual(parseClientMessage(JSON.stringify({ type: "extend", minutes: 5 })), {
+    ok: true,
+    msg: { type: "extend", minutes: 5 },
+  });
+  assert.ok(parseClientMessage(JSON.stringify({ type: "extend", minutes: 1 })).ok);
+  assert.ok(parseClientMessage(JSON.stringify({ type: "extend", minutes: 10 })).ok);
+  for (const minutes of [0, 11, -5, 2.5, "5", null, undefined]) {
+    const r = parseClientMessage(JSON.stringify({ type: "extend", minutes }));
+    assert.ok(!r.ok && !r.ignore && r.code === "bad_request", `minutes ${JSON.stringify(minutes)} → bad_request`);
+  }
 });
 
 test("constantTimeEqual / sha256Hex", async () => {

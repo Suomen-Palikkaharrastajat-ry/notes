@@ -513,9 +513,10 @@ export class CompetitionRoom extends DurableObject<Env> {
       case "kick":
       case "start_now":
       case "end_now":
+      case "extend":
         if (att.role !== "spectator" || !att.host) return this.error(ws, "forbidden");
         if (msg.type === "kick") return this.kick(ws, msg.seat);
-        return this.hostCommand(ws, msg.type);
+        return this.hostCommand(ws, msg.type, msg.type === "extend" ? msg.minutes : 0);
     }
   }
 
@@ -723,19 +724,25 @@ export class CompetitionRoom extends DurableObject<Env> {
     this.scheduleCounts();
   }
 
-  private async hostCommand(ws: WebSocket, cmd: "start_now" | "end_now"): Promise<void> {
+  private async hostCommand(
+    ws: WebSocket,
+    cmd: "start_now" | "end_now" | "extend",
+    minutes: number,
+  ): Promise<void> {
     const meta = this.meta!;
     const now = Date.now();
-    const next = applyHostCommand(cmd, meta.settings, now);
-    if (!next) {
-      return this.error(ws, "invalid_state", {
-        message: cmd === "start_now" ? "already started" : "not building",
-      });
-    }
+    const result = applyHostCommand(cmd, meta.settings, now, minutes);
+    if (!result.ok) return this.error(ws, result.code, { message: result.message });
+    const next = result.settings;
     if (cmd === "end_now") this.flush();
     meta.settings = next;
     meta.purgeAt = purgeAtFor(next.endAt, this.seats.size);
-    this.writeMeta({ start_at: next.startAt, end_at: next.endAt, purge_at: meta.purgeAt });
+    this.writeMeta({
+      start_at: next.startAt,
+      end_at: next.endAt,
+      build_minutes: next.buildMinutes,
+      purge_at: meta.purgeAt,
+    });
     this.toAll({ type: "settings", now, settings: next });
     await this.rearm();
     try {

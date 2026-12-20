@@ -2,7 +2,7 @@
 // (brick-play docs/plans/competition-mode.md §13–§14): at most N creations per
 // UTC day and M active competitions (created, not yet past endAt), plus the
 // per-IP failed-TOTP lockout. Called over DO RPC by the Worker and by
-// CompetitionRoom (when start_now/end_now move endAt). The lockout lives in
+// CompetitionRoom (when start_now/end_now/extend move endAt). The lockout lives in
 // memory only (no SQLite writes a spray could burn; lost on eviction): each
 // `totpAttempt` checks and pre-charges in one synchronous call — DO RPC calls
 // run one at a time — and a correct code is refunded with `totpRefund`.
@@ -64,7 +64,7 @@ export class CompetitionQuota extends DurableObject<Env> {
     this.ctx.storage.sql.exec("DELETE FROM creates WHERE room_id = ?", roomId);
   }
 
-  /** start_now / end_now moved the competition's end. */
+  /** start_now / end_now / extend moved the competition's end. */
   setEnd(roomId: string, endAt: number): void {
     this.ctx.storage.sql.exec("UPDATE creates SET end_at = ? WHERE room_id = ?", endAt, roomId);
   }

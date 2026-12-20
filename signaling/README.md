@@ -148,6 +148,13 @@ text frames get `pong` from the auto-response (not billed as a wake).
 | `rename { name }` | participant | Until `endAt`; fanned out. |
 | `kick { seat }` | host | Seat marked kicked (frees capacity, token can't return), its sockets get `kicked` + `4003`, spectators `seat_removed` + `counts`. |
 | `start_now` / `end_now` | host | Waiting only / building only; `settings { now, settings }` to everyone. |
+| `extend { minutes }` | host | "+5 min" (phase 2 F5). `minutes` is an integer 1–10 (else `bad_request`; the UI sends 5). Building only (waiting or ended → `invalid_state`; no reopening after the end). `buildMinutes + minutes > 120` → `limit_reached`. Else `endAt += minutes · 60000` and `buildMinutes += minutes`, written to meta with the new purge time (end + 7 d, or + 2 h if nobody ever joined), the end + grace alarm is re-armed, the quota's active window moves to the new `endAt`, and `settings { now, settings }` goes to everyone. |
+
+Host commands (`kick`, `start_now`, `end_now`, `extend`) need a spectator socket
+that passed `host_auth`; from anyone else they get `forbidden`. Their errors
+carry no `seq`/`frame` (those are only for `model`/`thumb` replies). A
+`settings` frame whose `endAt` grew while building is how clients learn of an
+extension (there is no separate frame).
 
 `seq` is a per-socket increasing integer chosen by the client (a non-negative
 safe integer; anything else is treated as absent). Every reply to a `model` or
@@ -166,7 +173,7 @@ maxParticipants, online, spectators }` (≤ 1/s), `host_ok`, `error { code, mess
 Error codes: `bad_request`, `too_large` (frame > 64 KiB, model > 40000, thumb > 60000),
 `not_found`, `full`, `full_spectators`, `ended`, `name_required`, `kicked`,
 `throttled`, `forbidden`, `not_joined`, `invalid_state`, `rejected_build`,
-`rate_limited`, `not_started`. HTTP-only codes: `exists`, `bad_starter`, `quota_exceeded`,
+`rate_limited`, `not_started`, `limit_reached` (`extend` past the 120-minute total). HTTP-only codes: `exists`, `bad_starter`, `quota_exceeded`,
 `totp_required`, `totp_invalid`, `server_misconfigured`.
 `rejected_build.reason` ∈ `malformed`, `too_many_parts` (> 3000 placements),
 `mode_changed`, `kit_changed`, `not_in_kit`, `kit_exceeded`, `glued_changed`,
@@ -232,8 +239,8 @@ CREATE TABLE seats (seat INTEGER PRIMARY KEY, token_hash TEXT NOT NULL UNIQUE,
 - The per-IP key is `CF-Connecting-IP` (`"unknown"` if absent); IPv6 addresses
   are keyed by their /64 (one host controls a whole /64), IPv4-mapped IPv6 as
   the IPv4 address. The edge limits are skipped when their bindings are absent; local `wrangler dev` simulates them.
-- "Active" = created and not yet past `endAt`; `start_now`/`end_now` update the
-  quota's end time, so ending a competition frees its slot. A create that fails
+- "Active" = created and not yet past `endAt`; `start_now`/`end_now`/`extend` update the
+  quota's end time, so ending a competition frees its slot and an extension keeps it. A create that fails
   after reserving (e.g. `409`) releases its reservation.
 - Ping auto-responses don't count against the socket budget.
 - The TOTP lockout lives in the quota object's memory, not in SQLite (a spray

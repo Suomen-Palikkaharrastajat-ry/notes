@@ -20,6 +20,8 @@ export const MAX_MODEL_B64 = 40000;
 export const MAX_THUMB = 60000;
 export const MAX_CREATE_BODY = 48 * 1024;
 export const MAX_BUILD_MINUTES = 120;
+/** `extend` adds 1..10 minutes per command (phase 2 §2.2, E9; the UI sends 5). */
+export const EXTEND_MAX_MINUTES = 10;
 export const MODEL_FLOOR_MS = 2000;
 export const THUMB_FLOOR_MS = 10000;
 export const GRACE_MS = 5000;
@@ -84,7 +86,8 @@ export type ErrorCode =
   | "invalid_state"
   | "rejected_build"
   | "rate_limited"
-  | "not_started";
+  | "not_started"
+  | "limit_reached";
 
 // ── Room ids, secrets ─────────────────────────────────────────────────────────
 
@@ -459,7 +462,8 @@ export type ClientMessage =
   | { type: "rename"; name: string }
   | { type: "kick"; seat: number }
   | { type: "start_now" }
-  | { type: "end_now" };
+  | { type: "end_now" }
+  | { type: "extend"; minutes: number };
 
 export type ParseResult =
   | { ok: true; msg: ClientMessage }
@@ -565,6 +569,11 @@ export function parseClientMessage(raw: string | ArrayBuffer): ParseResult {
       return { ok: true, msg: { type: "start_now" } };
     case "end_now":
       return { ok: true, msg: { type: "end_now" } };
+    case "extend":
+      if (!isIntIn(v.minutes, 1, EXTEND_MAX_MINUTES)) {
+        return err("bad_request", `minutes must be an integer 1–${EXTEND_MAX_MINUTES}`);
+      }
+      return { ok: true, msg: { type: "extend", minutes: v.minutes } };
     default:
       return err("bad_request", `unknown message type ${JSON.stringify(v.type).slice(0, 40)}`);
   }
@@ -609,17 +618,39 @@ export function decideJoin(args: {
 
 // ── Host commands ─────────────────────────────────────────────────────────────
 
-/** New settings after `start_now` (waiting only) or `end_now` (building only); null if not allowed. */
+export type HostCommandResult =
+  | { ok: true; settings: Settings }
+  | { ok: false; code: "invalid_state" | "limit_reached"; message: string };
+
+/**
+ * New settings after a host command:
+ * - `start_now` (waiting only): startAt = now, endAt = now + buildMinutes;
+ * - `end_now` (building only): endAt = now;
+ * - `extend` (building only, phase 2 E9): endAt += minutes, buildMinutes +=
+ *   minutes, `limit_reached` when the total would pass MAX_BUILD_MINUTES.
+ */
 export function applyHostCommand(
-  cmd: "start_now" | "end_now",
+  cmd: "start_now" | "end_now" | "extend",
   settings: Settings,
   now: number,
-): Settings | null {
+  minutes = 0,
+): HostCommandResult {
   const phase = phaseAt(settings, now);
   if (cmd === "start_now") {
-    if (phase !== "waiting") return null;
-    return { ...settings, startAt: now, endAt: now + settings.buildMinutes * 60000 };
+    if (phase !== "waiting") return { ok: false, code: "invalid_state", message: "already started" };
+    return { ok: true, settings: { ...settings, startAt: now, endAt: now + settings.buildMinutes * 60000 } };
   }
-  if (phase !== "building") return null;
-  return { ...settings, endAt: now };
+  if (phase !== "building") return { ok: false, code: "invalid_state", message: "not building" };
+  if (cmd === "end_now") return { ok: true, settings: { ...settings, endAt: now } };
+  if (settings.buildMinutes + minutes > MAX_BUILD_MINUTES) {
+    return {
+      ok: false,
+      code: "limit_reached",
+      message: `build time would exceed ${MAX_BUILD_MINUTES} minutes`,
+    };
+  }
+  return {
+    ok: true,
+    settings: { ...settings, endAt: settings.endAt + minutes * 60000, buildMinutes: settings.buildMinutes + minutes },
+  };
 }

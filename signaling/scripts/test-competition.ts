@@ -571,6 +571,8 @@ async function testWaitingAndStartNow(base: string): Promise<void> {
   const nsT = await p.next("error");
   check(nsT.code === "not_started" && nsT.seq === 2 && nsT.frame === "thumb", "thumb before the start → not_started frame thumb");
   check(await s.c.none((m) => m.type === "seat" && m.model, 300), "…and not fanned out");
+  s.c.send({ type: "extend", minutes: 5 });
+  check((await s.c.next("error")).code === "invalid_state", "extend while waiting → invalid_state");
   s.c.send({ type: "start_now" });
   const st = await p.next("settings");
   check(Math.abs(st.settings.startAt - Date.now()) < 5000 && st.settings.endAt === st.settings.startAt + 5 * 60000, "start_now → startAt = now, endAt = now + buildMinutes");
@@ -579,6 +581,58 @@ async function testWaitingAndStartNow(base: string): Promise<void> {
   check((await p.next("accepted")).seq === 3, "…and the resent model is acknowledged by seq");
   p.close();
   s.c.close();
+}
+
+async function testExtend(base: string): Promise<void> {
+  console.log("\n--- 13b. Host +5 min (extend) ---");
+  const created = await create(base, { minutes: 110 });
+  const room = created.roomId;
+  const host = await spectator(base, room, created.hostKey);
+  const viewer = await spectator(base, room);
+  const { c: p, reply } = await participant(base, room, token(), "Ext");
+  check(reply.type === "joined", "participant joined");
+  const endAt0 = host.welcome.settings.endAt as number;
+
+  viewer.c.send({ type: "extend", minutes: 5 });
+  check((await viewer.c.next("error")).code === "forbidden", "extend from a non-host spectator → forbidden");
+  p.send({ type: "extend", minutes: 5 });
+  check((await p.next("error")).code === "forbidden", "extend from a participant → forbidden");
+  host.c.send({ type: "extend", minutes: 11 });
+  check((await host.c.next("error")).code === "bad_request", "extend 11 min → bad_request");
+  host.c.send({ type: "extend" });
+  check((await host.c.next("error")).code === "bad_request", "extend without minutes → bad_request");
+
+  host.c.send({ type: "extend", minutes: 5 });
+  const sp = await p.next("settings");
+  check(
+    sp.settings.endAt === endAt0 + 300000 && sp.settings.buildMinutes === 115 && typeof sp.now === "number",
+    `extend 5 → settings to the participant with endAt + 300000, buildMinutes 115 (${JSON.stringify(sp.settings)})`,
+  );
+  check(sp.settings.startAt === host.welcome.settings.startAt, "…startAt unchanged");
+  const sv = await viewer.c.next("settings");
+  check(sv.settings.endAt === sp.settings.endAt, "…and to a spectator");
+  check((await host.c.next("settings")).settings.endAt === sp.settings.endAt, "…and to the host");
+  const late = await spectator(base, room);
+  check(late.welcome.settings.endAt === sp.settings.endAt && late.welcome.settings.buildMinutes === 115, "a new spectator's welcome has the extended settings");
+  late.c.close();
+
+  host.c.send({ type: "extend", minutes: 5 });
+  const s120 = await p.next("settings");
+  check(s120.settings.buildMinutes === 120 && s120.settings.endAt === endAt0 + 600000, "115 + 5 → 120 is allowed");
+  await host.c.next("settings");
+  await viewer.c.next("settings");
+  host.c.send({ type: "extend", minutes: 1 });
+  check((await host.c.next("error")).code === "limit_reached", "past 120 minutes → limit_reached");
+  check(await p.none("settings", 300), "…and no settings broadcast");
+
+  host.c.send({ type: "end_now" });
+  await p.next("settings");
+  await host.c.next("settings");
+  host.c.send({ type: "extend", minutes: 1 });
+  check((await host.c.next("error")).code === "invalid_state", "extend after end_now → invalid_state");
+  p.close();
+  viewer.c.close();
+  host.c.close();
 }
 
 async function testSocketLimits(base: string): Promise<void> {
@@ -794,6 +848,7 @@ async function run(): Promise<void> {
     await testSetCompetition(main.base);
     await testFreeAndFrames(main.base);
     await testWaitingAndStartNow(main.base);
+    await testExtend(main.base);
     await testSocketLimits(main.base);
     if (!external) {
       const quota = await startWorker(8792, { COMPETITION_MAX_ACTIVE: "2", COMPETITION_DAILY_CREATES: "3" });
