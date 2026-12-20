@@ -11,6 +11,9 @@ import { spawn, type ChildProcess } from "node:child_process";
 
 const BASE_URL = process.env.BASE_URL || "http://localhost:8788";
 const WS_BASE_URL = BASE_URL.replace(/^http/, "ws");
+// An origin from the built-in allowlist (src/cors.ts). The Worker under test
+// keeps the defaults so origin-less requests stay allowed too.
+const ALLOWED_ORIGIN = "https://muistio.palikkaharrastajat.fi";
 
 let passed = 0;
 let failed = 0;
@@ -32,7 +35,7 @@ async function testCorsAndValidation(): Promise<void> {
   const preflight = await fetch(`${BASE_URL}/collab/create`, {
     method: "OPTIONS",
     headers: {
-      Origin: "http://localhost:5173",
+      Origin: ALLOWED_ORIGIN,
       "Access-Control-Request-Method": "POST",
       "Access-Control-Request-Headers": "Content-Type",
     },
@@ -41,7 +44,7 @@ async function testCorsAndValidation(): Promise<void> {
   const allowMethods = preflight.headers.get("Access-Control-Allow-Methods") || "";
   assert(allowMethods.includes("POST"), `Access-Control-Allow-Methods includes POST (${allowMethods})`);
   assert(
-    preflight.headers.get("Access-Control-Allow-Origin") === "http://localhost:5173",
+    preflight.headers.get("Access-Control-Allow-Origin") === ALLOWED_ORIGIN,
     "Access-Control-Allow-Origin matches request origin",
   );
 
@@ -113,7 +116,7 @@ async function testRoomCreationAndAuth(): Promise<{ roomId: string; token: strin
   const createRes = await fetch(`${BASE_URL}/collab/create`, {
     method: "POST",
     headers: {
-      Origin: "http://localhost:5173",
+      Origin: ALLOWED_ORIGIN,
       "Content-Type": "application/json",
     },
     body: JSON.stringify({ roomId, token, initialMarkdown }),
