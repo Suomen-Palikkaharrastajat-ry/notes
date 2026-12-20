@@ -570,7 +570,7 @@ export class CompetitionRoom extends DurableObject<Env> {
         return this.spectate(ws);
       case "host_auth":
         if (att.role !== "spectator") return this.error(ws, "invalid_state", { message: "spectate first" });
-        return this.hostAuth(ws, att, msg.hostKey);
+        return this.hostAuth(ws, msg.hostKey);
       case "model":
       case "thumb":
       case "rename": {
@@ -705,10 +705,13 @@ export class CompetitionRoom extends DurableObject<Env> {
     this.scheduleCounts();
   }
 
-  private async hostAuth(ws: WebSocket, att: Attachment, hostKey: string): Promise<void> {
+  private async hostAuth(ws: WebSocket, hostKey: string): Promise<void> {
     const hash = await sha256Hex(hostKey);
     if (!constantTimeEqual(hash, this.meta!.hostKeyHash)) return this.error(ws, "forbidden");
-    this.setAtt(ws, { ...att, host: true });
+    // Re-read the attachment: frames handled during the await may have updated
+    // its rate-limit buckets, and writing back the pre-await copy would undo
+    // them.
+    this.setAtt(ws, { ...this.att(ws), host: true });
     send(ws, { type: "host_ok" });
     // The spectate sync before host_auth was public; the host always gets names.
     send(ws, { type: "names", shown: this.meta!.settings.namesShown, names: this.allNames() });

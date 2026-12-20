@@ -662,6 +662,14 @@ async function testSocketLimits(base: string): Promise<void> {
   await spam.c.next(errOf("rate_limited"));
   check((await spam.c.closeCode()) === 4029, "burst of 15 messages → rate_limited + 4029");
 
+  // host_auth awaits a hash; frames handled meanwhile must still count against
+  // the socket's bucket (the attachment is re-read after the await).
+  const authSpam = await spectator(base, room);
+  authSpam.c.send({ type: "host_auth", hostKey });
+  for (let i = 0; i < 14; i++) authSpam.c.send({ type: "spectate" });
+  await authSpam.c.next(errOf("rate_limited"));
+  check((await authSpam.c.closeCode()) === 4029, "burst right after host_auth still → rate_limited + 4029");
+
   const brute = await spectator(base, room);
   for (let i = 0; i < 6; i++) brute.c.send({ type: "host_auth", hostKey: token() });
   for (let i = 0; i < 5; i++) await brute.c.next(errOf("forbidden"));
