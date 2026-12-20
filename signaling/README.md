@@ -224,7 +224,7 @@ CREATE TABLE seats (seat INTEGER PRIMARY KEY, token_hash TEXT NOT NULL UNIQUE,
 | 5 creates / 60 s per IP | `COMPETITION_CREATE_LIMITER` (Workers Rate Limiting) | always (with or without TOTP) | `429 rate_limited` |
 | 120 WebSocket upgrades / 60 s per IP | `COMPETITION_WS_LIMITER` | always | `429 rate_limited` (before the upgrade) |
 | 30 creates per UTC day, 10 active competitions | `CompetitionQuota` (`COMPETITION_DAILY_CREATES`, `COMPETITION_MAX_ACTIVE`) | **only without TOTP seeds** | `429 quota_exceeded` |
-| 5 failed TOTP codes per IP per rolling hour | `CompetitionQuota` (in memory) | with TOTP seeds | `429 rate_limited` (checked before the code) |
+| 5 failed TOTP codes per IP per rolling hour, while the quota object stays in memory (see below) | `CompetitionQuota` (in memory) | with TOTP seeds | `429 rate_limited` (checked before the code) |
 | 10 msg/s burst, 60 msg / 10 s sustained | `CompetitionRoom`, per socket | always | `error rate_limited` + close `4029` |
 | 5 `join` + `host_auth` attempts | per socket | always | `error rate_limited` + close `4029` |
 | 3 messages while pending (not joined/spectating) | per socket | always | `error rate_limited` + close `4029` |
@@ -237,8 +237,13 @@ CREATE TABLE seats (seat INTEGER PRIMARY KEY, token_hash TEXT NOT NULL UNIQUE,
   after reserving (e.g. `409`) releases its reservation.
 - Ping auto-responses don't count against the socket budget.
 - The TOTP lockout lives in the quota object's memory, not in SQLite (a spray
-  from many IPs can't burn the account's rows-written quota; an eviction resets
-  it). Each code costs one attempt, charged *before* the code is checked in a
+  from many IPs can't burn the account's rows-written quota). It resets when
+  the quota object is evicted, which can happen after a minute or two without
+  requests. So the "5 per hour" holds only for guesses close together: an
+  attacker who spaces guesses a few minutes apart may never be locked out and
+  gets tens of guesses per hour per IP. The 5/min per-IP create edge limit
+  (`COMPETITION_CREATE_LIMITER`) still applies to every guess, and a guess
+  succeeds with probability ≈ 3·10⁻⁶ per configured seed. Each code costs one attempt, charged *before* the code is checked in a
   single synchronous call, so parallel requests can't overrun the limit; a
   correct code is refunded. More than 50 failed codes per hour across all IPs is logged
   (`console.warn`, visible in `npx wrangler tail`); there is no global lockout.
