@@ -1,0 +1,1914 @@
+{
+  "version": 1,
+  "payloads": [
+    {
+      "name": "free-empty",
+      "b64": "QkYBAAAAAAA=",
+      "raw": false,
+      "decoded": {
+        "mode": "free",
+        "kit": null,
+        "glued": [],
+        "looseCounts": {},
+        "submodels": [],
+        "bricks": 0
+      }
+    },
+    {
+      "name": "free-glued-loose",
+      "b64": "QkYBBAIEMzAwMQQzMDAzAgQAAQABAAAAAAAAAAIAAQEAUC8AAAAATwAo",
+      "raw": false,
+      "decoded": {
+        "mode": "free",
+        "kit": null,
+        "glued": [
+          {
+            "part": "3001.dat",
+            "color": 4,
+            "rot": {
+              "mode": 0,
+              "base": 0
+            },
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        ],
+        "looseCounts": {
+          "3003.dat:1": 1,
+          "3001.dat:4": 1
+        },
+        "submodels": [],
+        "bricks": 3
+      }
+    },
+    {
+      "name": "set-base",
+      "b64": "QkYBBwQEMzAzNQQzMDAxBDMwMDMEMzAyNAUCAA4ABAABAA8AAgAAAAAAAAABAQknDzwAAAMBAgICAwMDBAQ=",
+      "raw": false,
+      "decoded": {
+        "mode": "puzzle",
+        "kit": [
+          {
+            "part": "3001.dat",
+            "color": 4,
+            "count": 2
+          },
+          {
+            "part": "3003.dat",
+            "color": 1,
+            "count": 3
+          },
+          {
+            "part": "3024.dat",
+            "color": 15,
+            "count": 4
+          }
+        ],
+        "glued": [
+          {
+            "part": "3035.dat",
+            "color": 2,
+            "rot": {
+              "mode": 0,
+              "base": 0
+            },
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          {
+            "part": "3001.dat",
+            "color": 14,
+            "rot": {
+              "mode": 0,
+              "base": 9
+            },
+            "x": -20,
+            "y": -8,
+            "z": 30
+          }
+        ],
+        "looseCounts": {},
+        "submodels": [],
+        "bricks": 2
+      }
+    },
+    {
+      "name": "set-partial",
+      "b64": "QkYBBwQEMzAzNQQzMDAxBDMwMDMEMzAyNAUCAA4ABAABAA8AAgAAAAAAAAABAQknDzwCAAECACgPAAIDAHcAAAMBAgICAwMDBAQ=",
+      "raw": false,
+      "decoded": {
+        "mode": "puzzle",
+        "kit": [
+          {
+            "part": "3001.dat",
+            "color": 4,
+            "count": 2
+          },
+          {
+            "part": "3003.dat",
+            "color": 1,
+            "count": 3
+          },
+          {
+            "part": "3024.dat",
+            "color": 15,
+            "count": 4
+          }
+        ],
+        "glued": [
+          {
+            "part": "3035.dat",
+            "color": 2,
+            "rot": {
+              "mode": 0,
+              "base": 0
+            },
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          {
+            "part": "3001.dat",
+            "color": 14,
+            "rot": {
+              "mode": 0,
+              "base": 9
+            },
+            "x": -20,
+            "y": -8,
+            "z": 30
+          }
+        ],
+        "looseCounts": {
+          "3001.dat:4": 1,
+          "3003.dat:1": 1
+        },
+        "submodels": [],
+        "bricks": 4
+      }
+    },
+    {
+      "name": "set-partial-over",
+      "b64": "QkYBBwQEMzAzNQQzMDAxBDMwMDMEMzAyNAUCAA4ABAABAA8AAgAAAAAAAAABAQknDzwEAAECACgPAAIDAHcAAAECAMgBAAABAgAALwADAQICAgMDAwQE",
+      "raw": false,
+      "decoded": {
+        "mode": "puzzle",
+        "kit": [
+          {
+            "part": "3001.dat",
+            "color": 4,
+            "count": 2
+          },
+          {
+            "part": "3003.dat",
+            "color": 1,
+            "count": 3
+          },
+          {
+            "part": "3024.dat",
+            "color": 15,
+            "count": 4
+          }
+        ],
+        "glued": [
+          {
+            "part": "3035.dat",
+            "color": 2,
+            "rot": {
+              "mode": 0,
+              "base": 0
+            },
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          {
+            "part": "3001.dat",
+            "color": 14,
+            "rot": {
+              "mode": 0,
+              "base": 9
+            },
+            "x": -20,
+            "y": -8,
+            "z": 30
+          }
+        ],
+        "looseCounts": {
+          "3001.dat:4": 3,
+          "3003.dat:1": 1
+        },
+        "submodels": [],
+        "bricks": 6
+      }
+    },
+    {
+      "name": "set-within-kit",
+      "b64": "QkYBBwQEMzAzNQQzMDAxBDMwMjQEMzAwMwUCAA4ABAAPAAEAAgAAAAAAAAABAQknDzwDAAECACgPAAIDACcvAAIDACgAAAMBAgIDBAMCAwQ=",
+      "raw": false,
+      "decoded": {
+        "mode": "puzzle",
+        "kit": [
+          {
+            "part": "3001.dat",
+            "color": 4,
+            "count": 2
+          },
+          {
+            "part": "3003.dat",
+            "color": 1,
+            "count": 3
+          },
+          {
+            "part": "3024.dat",
+            "color": 15,
+            "count": 4
+          }
+        ],
+        "glued": [
+          {
+            "part": "3035.dat",
+            "color": 2,
+            "rot": {
+              "mode": 0,
+              "base": 0
+            },
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          {
+            "part": "3001.dat",
+            "color": 14,
+            "rot": {
+              "mode": 0,
+              "base": 9
+            },
+            "x": -20,
+            "y": -8,
+            "z": 30
+          }
+        ],
+        "looseCounts": {
+          "3001.dat:4": 1,
+          "3024.dat:15": 2
+        },
+        "submodels": [],
+        "bricks": 5
+      }
+    },
+    {
+      "name": "set-exactly-kit",
+      "b64": "QkYBBwQEMzAzNQQzMDAxBDMwMDMEMzAyNAUCAA4ABAABAA8AAgAAAAAAAAABAQknDzwJAAECACgPAAECAAAvAAIDAHcwAAIDAAAvAAIDAAAvAAMEAMgBYAADBAAADwADBAAADwADBAAADwADAQICAgMDAwQE",
+      "raw": false,
+      "decoded": {
+        "mode": "puzzle",
+        "kit": [
+          {
+            "part": "3001.dat",
+            "color": 4,
+            "count": 2
+          },
+          {
+            "part": "3003.dat",
+            "color": 1,
+            "count": 3
+          },
+          {
+            "part": "3024.dat",
+            "color": 15,
+            "count": 4
+          }
+        ],
+        "glued": [
+          {
+            "part": "3035.dat",
+            "color": 2,
+            "rot": {
+              "mode": 0,
+              "base": 0
+            },
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          {
+            "part": "3001.dat",
+            "color": 14,
+            "rot": {
+              "mode": 0,
+              "base": 9
+            },
+            "x": -20,
+            "y": -8,
+            "z": 30
+          }
+        ],
+        "looseCounts": {
+          "3001.dat:4": 2,
+          "3003.dat:1": 3,
+          "3024.dat:15": 4
+        },
+        "submodels": [],
+        "bricks": 11
+      }
+    },
+    {
+      "name": "set-one-too-many",
+      "b64": "QkYBBwQEMzAzNQQzMDAxBDMwMDMEMzAyNAUCAA4ABAABAA8AAgAAAAAAAAABAQknDzwKAAECACgPAAECAAAvAAIDAHcwAAIDAAAvAAIDAAAvAAMEAMgBYAADBAAADwADBAAADwADBAAADwABAgBQMAADAQICAgMDAwQE",
+      "raw": false,
+      "decoded": {
+        "mode": "puzzle",
+        "kit": [
+          {
+            "part": "3001.dat",
+            "color": 4,
+            "count": 2
+          },
+          {
+            "part": "3003.dat",
+            "color": 1,
+            "count": 3
+          },
+          {
+            "part": "3024.dat",
+            "color": 15,
+            "count": 4
+          }
+        ],
+        "glued": [
+          {
+            "part": "3035.dat",
+            "color": 2,
+            "rot": {
+              "mode": 0,
+              "base": 0
+            },
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          {
+            "part": "3001.dat",
+            "color": 14,
+            "rot": {
+              "mode": 0,
+              "base": 9
+            },
+            "x": -20,
+            "y": -8,
+            "z": 30
+          }
+        ],
+        "looseCounts": {
+          "3001.dat:4": 3,
+          "3003.dat:1": 3,
+          "3024.dat:15": 4
+        },
+        "submodels": [],
+        "bricks": 12
+      }
+    },
+    {
+      "name": "set-foreign-part",
+      "b64": "QkYBBwUEMzAzNQQzMDAxBDMwMjQEMzAwNAQzMDAzBQIADgAEAA8AAQACAAAAAAAAAAEBCScPPAQAAQIAKA8AAgMAJy8AAgMAKAAAAwIAoAEwAAMBAgIEBAMCAwQ=",
+      "raw": false,
+      "decoded": {
+        "mode": "puzzle",
+        "kit": [
+          {
+            "part": "3001.dat",
+            "color": 4,
+            "count": 2
+          },
+          {
+            "part": "3003.dat",
+            "color": 1,
+            "count": 3
+          },
+          {
+            "part": "3024.dat",
+            "color": 15,
+            "count": 4
+          }
+        ],
+        "glued": [
+          {
+            "part": "3035.dat",
+            "color": 2,
+            "rot": {
+              "mode": 0,
+              "base": 0
+            },
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          {
+            "part": "3001.dat",
+            "color": 14,
+            "rot": {
+              "mode": 0,
+              "base": 9
+            },
+            "x": -20,
+            "y": -8,
+            "z": 30
+          }
+        ],
+        "looseCounts": {
+          "3001.dat:4": 1,
+          "3024.dat:15": 2,
+          "3004.dat:4": 1
+        },
+        "submodels": [],
+        "bricks": 6
+      }
+    },
+    {
+      "name": "set-foreign-colour",
+      "b64": "QkYBBwQEMzAzNQQzMDAxBDMwMjQEMzAwMwUCAA4ABAAPAAEAAgAAAAAAAAABAQknDzwEAAECACgPAAIDACcvAAIDACgAAAEEAKABMAADAQICAwQDAgME",
+      "raw": false,
+      "decoded": {
+        "mode": "puzzle",
+        "kit": [
+          {
+            "part": "3001.dat",
+            "color": 4,
+            "count": 2
+          },
+          {
+            "part": "3003.dat",
+            "color": 1,
+            "count": 3
+          },
+          {
+            "part": "3024.dat",
+            "color": 15,
+            "count": 4
+          }
+        ],
+        "glued": [
+          {
+            "part": "3035.dat",
+            "color": 2,
+            "rot": {
+              "mode": 0,
+              "base": 0
+            },
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          {
+            "part": "3001.dat",
+            "color": 14,
+            "rot": {
+              "mode": 0,
+              "base": 9
+            },
+            "x": -20,
+            "y": -8,
+            "z": 30
+          }
+        ],
+        "looseCounts": {
+          "3001.dat:4": 1,
+          "3024.dat:15": 2,
+          "3001.dat:1": 1
+        },
+        "submodels": [],
+        "bricks": 6
+      }
+    },
+    {
+      "name": "set-moved-glued",
+      "b64": "QkYBBwQEMzAzNQQzMDAxBDMwMjQEMzAwMwUCAA4ABAAPAAEAAgAAAAAAAAABAQknD2QDAAECACgPAAIDACcvAAIDACgAAAMBAgIDBAMCAwQ=",
+      "raw": false,
+      "decoded": {
+        "mode": "puzzle",
+        "kit": [
+          {
+            "part": "3001.dat",
+            "color": 4,
+            "count": 2
+          },
+          {
+            "part": "3003.dat",
+            "color": 1,
+            "count": 3
+          },
+          {
+            "part": "3024.dat",
+            "color": 15,
+            "count": 4
+          }
+        ],
+        "glued": [
+          {
+            "part": "3035.dat",
+            "color": 2,
+            "rot": {
+              "mode": 0,
+              "base": 0
+            },
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          {
+            "part": "3001.dat",
+            "color": 14,
+            "rot": {
+              "mode": 0,
+              "base": 9
+            },
+            "x": -20,
+            "y": -8,
+            "z": 50
+          }
+        ],
+        "looseCounts": {
+          "3001.dat:4": 1,
+          "3024.dat:15": 2
+        },
+        "submodels": [],
+        "bricks": 5
+      }
+    },
+    {
+      "name": "set-removed-glued",
+      "b64": "QkYBBwQEMzAzNQQzMDAxBDMwMjQEMzAwMwQCAAQADwABAAEAAAAAAAAAAwABAQAoDwACAgAnLwACAgAoAAADAQECAwMDAgIE",
+      "raw": false,
+      "decoded": {
+        "mode": "puzzle",
+        "kit": [
+          {
+            "part": "3001.dat",
+            "color": 4,
+            "count": 2
+          },
+          {
+            "part": "3003.dat",
+            "color": 1,
+            "count": 3
+          },
+          {
+            "part": "3024.dat",
+            "color": 15,
+            "count": 4
+          }
+        ],
+        "glued": [
+          {
+            "part": "3035.dat",
+            "color": 2,
+            "rot": {
+              "mode": 0,
+              "base": 0
+            },
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        ],
+        "looseCounts": {
+          "3001.dat:4": 1,
+          "3024.dat:15": 2
+        },
+        "submodels": [],
+        "bricks": 4
+      }
+    },
+    {
+      "name": "set-kit-edited",
+      "b64": "QkYBBwQEMzAzNQQzMDAxBDMwMjQEMzAwMwUCAA4ABAAPAAEAAgAAAAAAAAABAQknDzwDAAECACgPAAIDACcvAAIDACgAAAMBAgUDBAYCAwc=",
+      "raw": false,
+      "decoded": {
+        "mode": "puzzle",
+        "kit": [
+          {
+            "part": "3001.dat",
+            "color": 4,
+            "count": 5
+          },
+          {
+            "part": "3003.dat",
+            "color": 1,
+            "count": 6
+          },
+          {
+            "part": "3024.dat",
+            "color": 15,
+            "count": 7
+          }
+        ],
+        "glued": [
+          {
+            "part": "3035.dat",
+            "color": 2,
+            "rot": {
+              "mode": 0,
+              "base": 0
+            },
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          {
+            "part": "3001.dat",
+            "color": 14,
+            "rot": {
+              "mode": 0,
+              "base": 9
+            },
+            "x": -20,
+            "y": -8,
+            "z": 30
+          }
+        ],
+        "looseCounts": {
+          "3001.dat:4": 1,
+          "3024.dat:15": 2
+        },
+        "submodels": [],
+        "bricks": 5
+      }
+    },
+    {
+      "name": "set-mode-free",
+      "b64": "QkYBBAMEMzAzNQQzMDAxBDMwMjQEAgAOAAQADwACAAAAAAAAAAEBCScPPAMAAQIAKA8AAgMAJy8AAgMAKAAA",
+      "raw": false,
+      "decoded": {
+        "mode": "free",
+        "kit": null,
+        "glued": [
+          {
+            "part": "3035.dat",
+            "color": 2,
+            "rot": {
+              "mode": 0,
+              "base": 0
+            },
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          {
+            "part": "3001.dat",
+            "color": 14,
+            "rot": {
+              "mode": 0,
+              "base": 9
+            },
+            "x": -20,
+            "y": -8,
+            "z": 30
+          }
+        ],
+        "looseCounts": {
+          "3001.dat:4": 1,
+          "3024.dat:15": 2
+        },
+        "submodels": [],
+        "bricks": 5
+      }
+    },
+    {
+      "name": "rot-orthogonal-glued",
+      "b64": "QkYBBwEEMzAwMQEEAAMAAAABFC88AAAIJy8AAAAXFC93AAABAAAB",
+      "raw": false,
+      "decoded": {
+        "mode": "puzzle",
+        "kit": [
+          {
+            "part": "3001.dat",
+            "color": 4,
+            "count": 1
+          }
+        ],
+        "glued": [
+          {
+            "part": "3001.dat",
+            "color": 4,
+            "rot": {
+              "mode": 0,
+              "base": 1
+            },
+            "x": 10,
+            "y": -24,
+            "z": 30
+          },
+          {
+            "part": "3001.dat",
+            "color": 4,
+            "rot": {
+              "mode": 0,
+              "base": 8
+            },
+            "x": -10,
+            "y": -48,
+            "z": 30
+          },
+          {
+            "part": "3001.dat",
+            "color": 4,
+            "rot": {
+              "mode": 0,
+              "base": 23
+            },
+            "x": 0,
+            "y": -72,
+            "z": -30
+          }
+        ],
+        "looseCounts": {},
+        "submodels": [],
+        "bricks": 3
+      }
+    },
+    {
+      "name": "rot-quaternion-glued",
+      "b64": "QkYBBwMEMzAwMQQzMDAzBDMwMjQEBAABAA8ADgAFAAAAgAAAISEAAAAvAAEBgEgcSBxIHFAAAAICgOsSAAAAAJ8BIAAAA4DZbgAAAEBQT1ABAIDN2ao/I5oAL58BAAABAAAB",
+      "raw": false,
+      "decoded": {
+        "mode": "puzzle",
+        "kit": [
+          {
+            "part": "3001.dat",
+            "color": 4,
+            "count": 1
+          }
+        ],
+        "glued": [
+          {
+            "part": "3001.dat",
+            "color": 4,
+            "rot": {
+              "mode": 2,
+              "base": 0,
+              "q": [
+                0,
+                8481,
+                0
+              ]
+            },
+            "x": 0,
+            "y": -24,
+            "z": 0
+          },
+          {
+            "part": "3003.dat",
+            "color": 1,
+            "rot": {
+              "mode": 2,
+              "base": 0,
+              "q": [
+                7240,
+                7240,
+                7240
+              ]
+            },
+            "x": 40,
+            "y": -24,
+            "z": 0
+          },
+          {
+            "part": "3024.dat",
+            "color": 15,
+            "rot": {
+              "mode": 2,
+              "base": 0,
+              "q": [
+                4843,
+                0,
+                0
+              ]
+            },
+            "x": -40,
+            "y": -8,
+            "z": 0
+          },
+          {
+            "part": "3001.dat",
+            "color": 14,
+            "rot": {
+              "mode": 2,
+              "base": 0,
+              "q": [
+                28377,
+                0,
+                16384
+              ]
+            },
+            "x": 0,
+            "y": -48,
+            "z": 40
+          },
+          {
+            "part": "3003.dat",
+            "color": 4,
+            "rot": {
+              "mode": 2,
+              "base": 0,
+              "q": [
+                -9779,
+                16298,
+                -26077
+              ]
+            },
+            "x": 0,
+            "y": -72,
+            "z": -40
+          }
+        ],
+        "looseCounts": {},
+        "submodels": [],
+        "bricks": 5
+      }
+    },
+    {
+      "name": "rot-quaternion-reencoded",
+      "b64": "QkYBBwMEMzAwMQQzMDAzBDMwMjQEBAABAA8ADgAFAAAAgAAAISEAAAAvAAEBgEgcSBxIHFAAAAICgOsSAAAAAJ8BIAAAA4DZbgAAAEBQT1ABAIDN2ao/I5oAL58BAAABAAAB",
+      "raw": false,
+      "decoded": {
+        "mode": "puzzle",
+        "kit": [
+          {
+            "part": "3001.dat",
+            "color": 4,
+            "count": 1
+          }
+        ],
+        "glued": [
+          {
+            "part": "3001.dat",
+            "color": 4,
+            "rot": {
+              "mode": 2,
+              "base": 0,
+              "q": [
+                0,
+                8481,
+                0
+              ]
+            },
+            "x": 0,
+            "y": -24,
+            "z": 0
+          },
+          {
+            "part": "3003.dat",
+            "color": 1,
+            "rot": {
+              "mode": 2,
+              "base": 0,
+              "q": [
+                7240,
+                7240,
+                7240
+              ]
+            },
+            "x": 40,
+            "y": -24,
+            "z": 0
+          },
+          {
+            "part": "3024.dat",
+            "color": 15,
+            "rot": {
+              "mode": 2,
+              "base": 0,
+              "q": [
+                4843,
+                0,
+                0
+              ]
+            },
+            "x": -40,
+            "y": -8,
+            "z": 0
+          },
+          {
+            "part": "3001.dat",
+            "color": 14,
+            "rot": {
+              "mode": 2,
+              "base": 0,
+              "q": [
+                28377,
+                0,
+                16384
+              ]
+            },
+            "x": 0,
+            "y": -48,
+            "z": 40
+          },
+          {
+            "part": "3003.dat",
+            "color": 4,
+            "rot": {
+              "mode": 2,
+              "base": 0,
+              "q": [
+                -9779,
+                16298,
+                -26077
+              ]
+            },
+            "x": 0,
+            "y": -72,
+            "z": -40
+          }
+        ],
+        "looseCounts": {},
+        "submodels": [],
+        "bricks": 5
+      }
+    },
+    {
+      "name": "rot-yaw-glued",
+      "b64": "QkYBBwIEMzAwMQQzMDAzAgQAAQACAAAAQLgLAC8AAQFEOTBQLxQAAAEAAAI=",
+      "raw": false,
+      "decoded": {
+        "mode": "puzzle",
+        "kit": [
+          {
+            "part": "3001.dat",
+            "color": 4,
+            "count": 2
+          }
+        ],
+        "glued": [
+          {
+            "part": "3001.dat",
+            "color": 4,
+            "rot": {
+              "mode": 1,
+              "base": 0,
+              "yaw": 3000
+            },
+            "x": 0,
+            "y": -24,
+            "z": 0
+          },
+          {
+            "part": "3003.dat",
+            "color": 1,
+            "rot": {
+              "mode": 1,
+              "base": 4,
+              "yaw": 12345
+            },
+            "x": 40,
+            "y": -48,
+            "z": 10
+          }
+        ],
+        "looseCounts": {},
+        "submodels": [],
+        "bricks": 2
+      }
+    },
+    {
+      "name": "rot-yaw-reencoded",
+      "b64": "QkYBBwIEMzAwMQQzMDAzAgQAAQACAAAAgAAAISEAAAAvAAEBgKI8AAC5cFAvFAAAAQAAAg==",
+      "raw": false,
+      "decoded": {
+        "mode": "puzzle",
+        "kit": [
+          {
+            "part": "3001.dat",
+            "color": 4,
+            "count": 2
+          }
+        ],
+        "glued": [
+          {
+            "part": "3001.dat",
+            "color": 4,
+            "rot": {
+              "mode": 2,
+              "base": 0,
+              "q": [
+                0,
+                8481,
+                0
+              ]
+            },
+            "x": 0,
+            "y": -24,
+            "z": 0
+          },
+          {
+            "part": "3003.dat",
+            "color": 1,
+            "rot": {
+              "mode": 2,
+              "base": 0,
+              "q": [
+                15522,
+                0,
+                28857
+              ]
+            },
+            "x": 40,
+            "y": -48,
+            "z": 10
+          }
+        ],
+        "looseCounts": {},
+        "submodels": [],
+        "bricks": 2
+      }
+    },
+    {
+      "name": "submodel-glued-ref",
+      "b64": "QkYBDwMEMzAzNQh3YWxsLmxkcgQzMDAxBAIAEAABAAQAAgAAAAAAAAABAQAADwAAAAECAwIBCHdhbGwubGRyAgACAgAAAAACAgAALwAAAA==",
+      "raw": false,
+      "decoded": {
+        "mode": "puzzle",
+        "kit": [
+          {
+            "part": "3001.dat",
+            "color": 4,
+            "count": 2
+          }
+        ],
+        "glued": [
+          {
+            "part": "3035.dat",
+            "color": 2,
+            "rot": {
+              "mode": 0,
+              "base": 0
+            },
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          {
+            "part": "wall.ldr",
+            "color": 16,
+            "rot": {
+              "mode": 0,
+              "base": 0
+            },
+            "x": 0,
+            "y": -8,
+            "z": 0
+          }
+        ],
+        "looseCounts": {},
+        "submodels": [
+          {
+            "name": "wall.ldr",
+            "glued": [
+              {
+                "part": "3001.dat",
+                "color": 1,
+                "rot": {
+                  "mode": 0,
+                  "base": 0
+                },
+                "x": 0,
+                "y": 0,
+                "z": 0
+              },
+              {
+                "part": "3001.dat",
+                "color": 1,
+                "rot": {
+                  "mode": 0,
+                  "base": 0
+                },
+                "x": 0,
+                "y": -24,
+                "z": 0
+              }
+            ],
+            "looseCounts": {}
+          }
+        ],
+        "bricks": 3
+      }
+    },
+    {
+      "name": "submodel-within-kit",
+      "b64": "QkYBDwMEMzAzNQh3YWxsLmxkcgQzMDAxBAIAEAAEAAEAAgAAAAAAAAABAQAADwABAAICAABfAAECAgIBCHdhbGwubGRyAgACAwAAAAACAwAALwAAAA==",
+      "raw": false,
+      "decoded": {
+        "mode": "puzzle",
+        "kit": [
+          {
+            "part": "3001.dat",
+            "color": 4,
+            "count": 2
+          }
+        ],
+        "glued": [
+          {
+            "part": "3035.dat",
+            "color": 2,
+            "rot": {
+              "mode": 0,
+              "base": 0
+            },
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          {
+            "part": "wall.ldr",
+            "color": 16,
+            "rot": {
+              "mode": 0,
+              "base": 0
+            },
+            "x": 0,
+            "y": -8,
+            "z": 0
+          }
+        ],
+        "looseCounts": {
+          "3001.dat:4": 1
+        },
+        "submodels": [
+          {
+            "name": "wall.ldr",
+            "glued": [
+              {
+                "part": "3001.dat",
+                "color": 1,
+                "rot": {
+                  "mode": 0,
+                  "base": 0
+                },
+                "x": 0,
+                "y": 0,
+                "z": 0
+              },
+              {
+                "part": "3001.dat",
+                "color": 1,
+                "rot": {
+                  "mode": 0,
+                  "base": 0
+                },
+                "x": 0,
+                "y": -24,
+                "z": 0
+              }
+            ],
+            "looseCounts": {}
+          }
+        ],
+        "bricks": 4
+      }
+    },
+    {
+      "name": "submodel-unglued-ref",
+      "b64": "QkYBDwMEMzAzNQh3YWxsLmxkcgQzMDAxBAIAEAABAAQAAgAAAAAAAAABAQAADwABAAEBAKABLwABAgMCAQh3YWxsLmxkcgIAAgIAAAAAAgIAAC8AAAA=",
+      "raw": false,
+      "decoded": {
+        "mode": "puzzle",
+        "kit": [
+          {
+            "part": "3001.dat",
+            "color": 4,
+            "count": 2
+          }
+        ],
+        "glued": [
+          {
+            "part": "3035.dat",
+            "color": 2,
+            "rot": {
+              "mode": 0,
+              "base": 0
+            },
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          {
+            "part": "wall.ldr",
+            "color": 16,
+            "rot": {
+              "mode": 0,
+              "base": 0
+            },
+            "x": 0,
+            "y": -8,
+            "z": 0
+          }
+        ],
+        "looseCounts": {
+          "wall.ldr:16": 1
+        },
+        "submodels": [
+          {
+            "name": "wall.ldr",
+            "glued": [
+              {
+                "part": "3001.dat",
+                "color": 1,
+                "rot": {
+                  "mode": 0,
+                  "base": 0
+                },
+                "x": 0,
+                "y": 0,
+                "z": 0
+              },
+              {
+                "part": "3001.dat",
+                "color": 1,
+                "rot": {
+                  "mode": 0,
+                  "base": 0
+                },
+                "x": 0,
+                "y": -24,
+                "z": 0
+              }
+            ],
+            "looseCounts": {}
+          }
+        ],
+        "bricks": 3
+      }
+    },
+    {
+      "name": "too-many-parts",
+      "b64": "QkYBAAEEMzAyNAEPALkLAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "raw": false,
+      "error": "too_many_parts",
+      "decoded": null
+    },
+    {
+      "name": "submodel-non-ascii",
+      "b64": "QkYBDwILdGFsbyDDpC5sZHIEMzAwMQMQAAEABAABAAAAAAAPAAAAAQECAgELVGFsbyDDpC5sZHIBAAEBAAAAAAAA",
+      "raw": false,
+      "decoded": {
+        "mode": "puzzle",
+        "kit": [
+          {
+            "part": "3001.dat",
+            "color": 4,
+            "count": 2
+          }
+        ],
+        "glued": [
+          {
+            "part": "talo ä.ldr",
+            "color": 16,
+            "rot": {
+              "mode": 0,
+              "base": 0
+            },
+            "x": 0,
+            "y": -8,
+            "z": 0
+          }
+        ],
+        "looseCounts": {},
+        "submodels": [
+          {
+            "name": "Talo ä.ldr",
+            "glued": [
+              {
+                "part": "3001.dat",
+                "color": 1,
+                "rot": {
+                  "mode": 0,
+                  "base": 0
+                },
+                "x": 0,
+                "y": 0,
+                "z": 0
+              }
+            ],
+            "looseCounts": {}
+          }
+        ],
+        "bricks": 1
+      }
+    },
+    {
+      "name": "set-grouped-partial-board",
+      "b64": "QkYBDwUEMzAzNQQzMDAxCWdyb3VwLmxkcgQzMDAzBDMwMjQGAgAOABAABAABAA8AAgAAAAAAAAABAQknDzwBAAICABMPAAMBAwIDBAMEBQQBCWdyb3VwLmxkcgAAAgABAwA8AAADBAB3AAA=",
+      "raw": false,
+      "decoded": {
+        "mode": "puzzle",
+        "kit": [
+          {
+            "part": "3001.dat",
+            "color": 4,
+            "count": 2
+          },
+          {
+            "part": "3003.dat",
+            "color": 1,
+            "count": 3
+          },
+          {
+            "part": "3024.dat",
+            "color": 15,
+            "count": 4
+          }
+        ],
+        "glued": [
+          {
+            "part": "3035.dat",
+            "color": 2,
+            "rot": {
+              "mode": 0,
+              "base": 0
+            },
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          {
+            "part": "3001.dat",
+            "color": 14,
+            "rot": {
+              "mode": 0,
+              "base": 9
+            },
+            "x": -20,
+            "y": -8,
+            "z": 30
+          }
+        ],
+        "looseCounts": {
+          "group.ldr:16": 1
+        },
+        "submodels": [
+          {
+            "name": "group.ldr",
+            "glued": [],
+            "looseCounts": {
+              "3001.dat:4": 1,
+              "3003.dat:1": 1
+            }
+          }
+        ],
+        "bricks": 4
+      }
+    },
+    {
+      "name": "set-grouped-partial-starter",
+      "b64": "QkYBBwQEMzAzNQQzMDAxBDMwMDMEMzAyNAUCAA4ABAABAA8AAgAAAAAAAAABAQknDzwCAAECACgPAAIDAHcAAAMBAgICAwMDBAQ=",
+      "raw": false,
+      "decoded": {
+        "mode": "puzzle",
+        "kit": [
+          {
+            "part": "3001.dat",
+            "color": 4,
+            "count": 2
+          },
+          {
+            "part": "3003.dat",
+            "color": 1,
+            "count": 3
+          },
+          {
+            "part": "3024.dat",
+            "color": 15,
+            "count": 4
+          }
+        ],
+        "glued": [
+          {
+            "part": "3035.dat",
+            "color": 2,
+            "rot": {
+              "mode": 0,
+              "base": 0
+            },
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          {
+            "part": "3001.dat",
+            "color": 14,
+            "rot": {
+              "mode": 0,
+              "base": 9
+            },
+            "x": -20,
+            "y": -8,
+            "z": 30
+          }
+        ],
+        "looseCounts": {
+          "3001.dat:4": 1,
+          "3003.dat:1": 1
+        },
+        "submodels": [],
+        "bricks": 4
+      }
+    },
+    {
+      "name": "set-empty-kit",
+      "b64": "QkYBBwIEMzAzNQQzMDAxAgIADgACAAAAAAAAAAEBCScPPAAAAA==",
+      "raw": false,
+      "decoded": {
+        "mode": "puzzle",
+        "kit": [],
+        "glued": [
+          {
+            "part": "3035.dat",
+            "color": 2,
+            "rot": {
+              "mode": 0,
+              "base": 0
+            },
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          {
+            "part": "3001.dat",
+            "color": 14,
+            "rot": {
+              "mode": 0,
+              "base": 9
+            },
+            "x": -20,
+            "y": -8,
+            "z": 30
+          }
+        ],
+        "looseCounts": {},
+        "submodels": [],
+        "bricks": 2
+      }
+    },
+    {
+      "name": "malformed-truncated",
+      "b64": "QkYBBwQEMzAzNQQzMDAxBDMwMDMEMzAyNAUCAA4ABAABAA8AAgAAAAAAAAABAQknDzwAAAMBAgICAwMD",
+      "raw": true,
+      "error": "malformed",
+      "decoded": null
+    },
+    {
+      "name": "malformed-bad-magic",
+      "b64": "Q0YBAAAAAAA=",
+      "raw": true,
+      "error": "malformed",
+      "decoded": null
+    },
+    {
+      "name": "malformed-bad-version",
+      "b64": "QkYCAAAAAAA=",
+      "raw": true,
+      "error": "malformed",
+      "decoded": null
+    },
+    {
+      "name": "malformed-bad-index",
+      "b64": "QkYBAAEEMzAwMQEEAAEABQAAAAAA",
+      "raw": true,
+      "error": "malformed",
+      "decoded": null
+    },
+    {
+      "name": "malformed-trailing-byte",
+      "b64": "QkYBBwQEMzAzNQQzMDAxBDMwMDMEMzAyNAUCAA4ABAABAA8AAgAAAAAAAAABAQknDzwAAAMBAgICAwMDBAQA",
+      "raw": true,
+      "error": "malformed",
+      "decoded": null
+    },
+    {
+      "name": "malformed-reserved-flag",
+      "b64": "QkYBEAAAAAA=",
+      "raw": true,
+      "error": "malformed",
+      "decoded": null
+    },
+    {
+      "name": "malformed-rotation-mode",
+      "b64": "QkYBAAEEMzAwMQEEAAEAAADAAAAA",
+      "raw": true,
+      "error": "malformed",
+      "decoded": null
+    },
+    {
+      "name": "malformed-long-varint",
+      "b64": "QkYBAAEEMzAwMQEEAAEAAAAAgICAgIABAAA=",
+      "raw": true,
+      "error": "malformed",
+      "decoded": null
+    },
+    {
+      "name": "set-zero-count",
+      "b64": "QkYBBwQEMzAzNQQzMDAxBDMwMDMEMzAyNAUCAA4ABAABAA8AAgAAAAAAAAABAQknDzwAAAMBAgICAwMDBAA=",
+      "raw": true,
+      "decoded": {
+        "mode": "puzzle",
+        "kit": [
+          {
+            "part": "3001.dat",
+            "color": 4,
+            "count": 2
+          },
+          {
+            "part": "3003.dat",
+            "color": 1,
+            "count": 3
+          },
+          {
+            "part": "3024.dat",
+            "color": 15,
+            "count": 0
+          }
+        ],
+        "glued": [
+          {
+            "part": "3035.dat",
+            "color": 2,
+            "rot": {
+              "mode": 0,
+              "base": 0
+            },
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          {
+            "part": "3001.dat",
+            "color": 14,
+            "rot": {
+              "mode": 0,
+              "base": 9
+            },
+            "x": -20,
+            "y": -8,
+            "z": 30
+          }
+        ],
+        "looseCounts": {},
+        "submodels": [],
+        "bricks": 2
+      }
+    }
+  ],
+  "cases": [
+    {
+      "name": "free-accepts-any-build",
+      "kind": "free",
+      "starter": "free-empty",
+      "build": "free-glued-loose",
+      "expect": "ok"
+    },
+    {
+      "name": "free-accepts-set-build",
+      "kind": "free",
+      "starter": "free-empty",
+      "build": "set-within-kit",
+      "expect": "ok"
+    },
+    {
+      "name": "free-accepts-own-starter",
+      "kind": "free",
+      "starter": "free-glued-loose",
+      "build": "free-glued-loose",
+      "expect": "ok"
+    },
+    {
+      "name": "free-rejects-too-many-parts",
+      "kind": "free",
+      "starter": "free-empty",
+      "build": "too-many-parts",
+      "expect": "too_many_parts"
+    },
+    {
+      "name": "free-rejects-malformed-truncated",
+      "kind": "free",
+      "starter": "free-empty",
+      "build": "malformed-truncated",
+      "expect": "malformed"
+    },
+    {
+      "name": "free-rejects-malformed-bad-magic",
+      "kind": "free",
+      "starter": "free-empty",
+      "build": "malformed-bad-magic",
+      "expect": "malformed"
+    },
+    {
+      "name": "free-rejects-malformed-bad-version",
+      "kind": "free",
+      "starter": "free-empty",
+      "build": "malformed-bad-version",
+      "expect": "malformed"
+    },
+    {
+      "name": "free-rejects-malformed-bad-index",
+      "kind": "free",
+      "starter": "free-empty",
+      "build": "malformed-bad-index",
+      "expect": "malformed"
+    },
+    {
+      "name": "free-rejects-malformed-trailing-byte",
+      "kind": "free",
+      "starter": "free-empty",
+      "build": "malformed-trailing-byte",
+      "expect": "malformed"
+    },
+    {
+      "name": "free-rejects-malformed-reserved-flag",
+      "kind": "free",
+      "starter": "free-empty",
+      "build": "malformed-reserved-flag",
+      "expect": "malformed"
+    },
+    {
+      "name": "free-rejects-malformed-rotation-mode",
+      "kind": "free",
+      "starter": "free-empty",
+      "build": "malformed-rotation-mode",
+      "expect": "malformed"
+    },
+    {
+      "name": "free-rejects-malformed-long-varint",
+      "kind": "free",
+      "starter": "free-empty",
+      "build": "malformed-long-varint",
+      "expect": "malformed"
+    },
+    {
+      "name": "set-accepts-own-starter",
+      "kind": "set",
+      "starter": "set-base",
+      "build": "set-base",
+      "expect": "ok"
+    },
+    {
+      "name": "set-within-kit",
+      "kind": "set",
+      "starter": "set-base",
+      "build": "set-within-kit",
+      "expect": "ok"
+    },
+    {
+      "name": "set-exactly-kit",
+      "kind": "set",
+      "starter": "set-base",
+      "build": "set-exactly-kit",
+      "expect": "ok"
+    },
+    {
+      "name": "set-exceeds-kit",
+      "kind": "set",
+      "starter": "set-base",
+      "build": "set-one-too-many",
+      "expect": "kit_exceeded"
+    },
+    {
+      "name": "set-foreign-part",
+      "kind": "set",
+      "starter": "set-base",
+      "build": "set-foreign-part",
+      "expect": "not_in_kit"
+    },
+    {
+      "name": "set-foreign-colour",
+      "kind": "set",
+      "starter": "set-base",
+      "build": "set-foreign-colour",
+      "expect": "not_in_kit"
+    },
+    {
+      "name": "set-moved-glued",
+      "kind": "set",
+      "starter": "set-base",
+      "build": "set-moved-glued",
+      "expect": "glued_changed"
+    },
+    {
+      "name": "set-removed-glued",
+      "kind": "set",
+      "starter": "set-base",
+      "build": "set-removed-glued",
+      "expect": "glued_changed"
+    },
+    {
+      "name": "set-kit-edited",
+      "kind": "set",
+      "starter": "set-base",
+      "build": "set-kit-edited",
+      "expect": "kit_changed"
+    },
+    {
+      "name": "set-mode-flipped-to-free",
+      "kind": "set",
+      "starter": "set-base",
+      "build": "set-mode-free",
+      "expect": "mode_changed"
+    },
+    {
+      "name": "set-rejects-trailing-byte",
+      "kind": "set",
+      "starter": "set-base",
+      "build": "malformed-trailing-byte",
+      "expect": "malformed"
+    },
+    {
+      "name": "set-rejects-too-many-parts",
+      "kind": "set",
+      "starter": "set-base",
+      "build": "too-many-parts",
+      "expect": "too_many_parts"
+    },
+    {
+      "name": "partial-accepts-own-starter",
+      "kind": "set",
+      "starter": "set-partial",
+      "build": "set-partial",
+      "expect": "ok"
+    },
+    {
+      "name": "partial-loose-parts-may-move-or-go",
+      "kind": "set",
+      "starter": "set-partial",
+      "build": "set-within-kit",
+      "expect": "ok"
+    },
+    {
+      "name": "partial-loose-parts-count-against-kit",
+      "kind": "set",
+      "starter": "set-partial",
+      "build": "set-partial-over",
+      "expect": "kit_exceeded"
+    },
+    {
+      "name": "parts-set-accepts-partial-build",
+      "kind": "set",
+      "starter": "set-base",
+      "build": "set-partial",
+      "expect": "ok"
+    },
+    {
+      "name": "orthogonal-glued-accepts-itself",
+      "kind": "set",
+      "starter": "rot-orthogonal-glued",
+      "build": "rot-orthogonal-glued",
+      "expect": "ok"
+    },
+    {
+      "name": "quaternion-glued-accepts-reencoded",
+      "kind": "set",
+      "starter": "rot-quaternion-glued",
+      "build": "rot-quaternion-reencoded",
+      "expect": "ok"
+    },
+    {
+      "name": "yaw-glued-accepts-itself",
+      "kind": "set",
+      "starter": "rot-yaw-glued",
+      "build": "rot-yaw-glued",
+      "expect": "ok"
+    },
+    {
+      "name": "yaw-glued-rejects-reencoded",
+      "kind": "set",
+      "starter": "rot-yaw-glued",
+      "build": "rot-yaw-reencoded",
+      "expect": "glued_changed",
+      "note": "HashPayload.encode never writes yaw (mode 1): a decoded yaw placement re-encodes as a quaternion, so §4.2 rule 3 (rotation mode exact) rejects it. Starters made by brick-play never contain yaw."
+    },
+    {
+      "name": "submodel-accepts-own-starter",
+      "kind": "set",
+      "starter": "submodel-glued-ref",
+      "build": "submodel-glued-ref",
+      "expect": "ok"
+    },
+    {
+      "name": "submodel-within-kit",
+      "kind": "set",
+      "starter": "submodel-glued-ref",
+      "build": "submodel-within-kit",
+      "expect": "ok"
+    },
+    {
+      "name": "submodel-unglued-reference",
+      "kind": "set",
+      "starter": "submodel-glued-ref",
+      "build": "submodel-unglued-ref",
+      "expect": "submodels_changed"
+    },
+    {
+      "name": "submodel-non-ascii-accepts-own-starter",
+      "kind": "set",
+      "starter": "submodel-non-ascii",
+      "build": "submodel-non-ascii",
+      "expect": "ok"
+    },
+    {
+      "name": "grouped-partial-board-rejects-itself",
+      "kind": "set",
+      "starter": "set-grouped-partial-board",
+      "build": "set-grouped-partial-board",
+      "expect": "submodels_changed"
+    },
+    {
+      "name": "grouped-partial-starter-accepts-itself",
+      "kind": "set",
+      "starter": "set-grouped-partial-starter",
+      "build": "set-grouped-partial-starter",
+      "expect": "ok"
+    },
+    {
+      "name": "grouped-partial-starter-accepts-within-kit",
+      "kind": "set",
+      "starter": "set-grouped-partial-starter",
+      "build": "set-within-kit",
+      "expect": "ok"
+    },
+    {
+      "name": "grouped-partial-starter-rejects-grouped-build",
+      "kind": "set",
+      "starter": "set-grouped-partial-starter",
+      "build": "set-grouped-partial-board",
+      "expect": "submodels_changed"
+    }
+  ],
+  "starters": [
+    {
+      "name": "starter-free-empty",
+      "payload": "free-empty",
+      "expect": "ok"
+    },
+    {
+      "name": "starter-free-glued-loose",
+      "payload": "free-glued-loose",
+      "expect": "ok"
+    },
+    {
+      "name": "starter-set-base",
+      "payload": "set-base",
+      "expect": "ok"
+    },
+    {
+      "name": "starter-set-partial",
+      "payload": "set-partial",
+      "expect": "ok"
+    },
+    {
+      "name": "starter-rot-quaternion-glued",
+      "payload": "rot-quaternion-glued",
+      "expect": "ok"
+    },
+    {
+      "name": "starter-submodel-glued-ref",
+      "payload": "submodel-glued-ref",
+      "expect": "ok"
+    },
+    {
+      "name": "starter-submodel-non-ascii",
+      "payload": "submodel-non-ascii",
+      "expect": "ok"
+    },
+    {
+      "name": "starter-set-grouped-partial-starter",
+      "payload": "set-grouped-partial-starter",
+      "expect": "ok"
+    },
+    {
+      "name": "starter-set-grouped-partial-board",
+      "payload": "set-grouped-partial-board",
+      "expect": "bad_starter"
+    },
+    {
+      "name": "starter-rot-yaw-glued",
+      "payload": "rot-yaw-glued",
+      "expect": "bad_starter"
+    },
+    {
+      "name": "starter-set-empty-kit",
+      "payload": "set-empty-kit",
+      "expect": "bad_starter"
+    },
+    {
+      "name": "starter-set-zero-count",
+      "payload": "set-zero-count",
+      "expect": "bad_starter"
+    },
+    {
+      "name": "starter-malformed-truncated",
+      "payload": "malformed-truncated",
+      "expect": "bad_starter"
+    }
+  ]
+}
