@@ -370,17 +370,40 @@ test("fixtures: every case gives the expected verdict", { skip: !fixture }, () =
   }
 });
 
-test("fixtures: create derives the kind from every starter", { skip: !fixture }, () => {
+interface FixtureStarter {
+  name: string;
+  payload: string;
+  expect: "ok" | "bad_starter";
+}
+
+function createVerdict(b64: string, now: number) {
+  return validateCreate(
+    { roomId: "FIXTURE1", hostKey: "k".repeat(32), settings: { maxParticipants: 5, startAt: now, buildMinutes: 5 }, starter: b64 },
+    now,
+  );
+}
+
+test("fixtures: every listed starter is accepted or refused by create as expected", { skip: !fixture }, () => {
+  const starters = (fixture as unknown as { starters?: FixtureStarter[] }).starters;
+  assert.ok(Array.isArray(starters) && starters.length > 0, "fixture has a starters list");
   const byName = new Map(fixture!.payloads.map((p) => [p.name, p]));
   const now = Date.now();
+  for (const st of starters!) {
+    const payload = byName.get(st.payload);
+    assert.ok(payload, `${st.name}: payload ${st.payload} exists`);
+    const r = createVerdict(payload!.b64, now);
+    assert.equal(r.ok ? "ok" : r.code, st.expect, `${st.name}: ${r.ok ? "" : r.error}`);
+  }
+});
+
+test("fixtures: create derives each case's kind from its starter", { skip: !fixture }, () => {
+  const byName = new Map(fixture!.payloads.map((p) => [p.name, p]));
+  const starters = new Map(((fixture as unknown as { starters?: FixtureStarter[] }).starters ?? []).map((s) => [s.payload, s.expect]));
+  const now = Date.now();
   for (const c of fixture!.cases) {
-    const r = validateCreate(
-      { roomId: "FIXTURE1", hostKey: "k".repeat(32), settings: { maxParticipants: 5, startAt: now, buildMinutes: 5 }, starter: byName.get(c.starter)!.b64 },
-      now,
-    );
-    if (c.starter === "rot-yaw-glued") {
-      // WP-A: glued yaw can never be resubmitted (the Elm encoder never writes yaw).
-      assert.deepEqual(r.ok ? "ok" : r.code, "bad_starter", c.name);
+    const r = createVerdict(byName.get(c.starter)!.b64, now);
+    if (starters.get(c.starter) === "bad_starter") {
+      assert.equal(r.ok ? "ok" : r.code, "bad_starter", c.name);
       continue;
     }
     assert.ok(r.ok, `${c.name}: ${r.ok ? "" : r.error}`);

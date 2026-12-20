@@ -8,7 +8,7 @@
 // from SQLite (meta + seat summaries, starter re-decoded) and from each
 // socket's attachment `{ role, seat?, host?, lastModelAt?, lastThumbAt? }`.
 // Accepted models/thumbnails are fanned out immediately but written lazily: a
-// dirty map is flushed by `alarm()` FLUSH_DELAY_MS later (one UPDATE per dirty
+// dirty map is flushed by `alarm()` FLUSH_DELAY_MS (10 s) later (one UPDATE per dirty
 // seat), and synchronously on `end_now` and participant disconnects.
 
 import { DurableObject } from "cloudflare:workers";
@@ -610,7 +610,11 @@ export class CompetitionRoom extends DurableObject<Env> {
 
     const b64 = bytesToBase64(bytes);
     const current = this.currentModel(seat.seat);
-    if (b64 === current) return;
+    if (b64 === current) {
+      // Identical to the stored model: accepted without a store or fan-out.
+      send(ws, { type: "accepted", modelAt: seat.modelAt, bricks: seat.bricks });
+      return;
+    }
 
     const decoded = decodePayload(bytes);
     const verdict = isDecodeError(decoded)
@@ -630,6 +634,7 @@ export class CompetitionRoom extends DurableObject<Env> {
     seat.modelAt = now;
     this.dirty.set(seat.seat, { ...this.dirty.get(seat.seat), model: b64 });
     this.setAtt(ws, { ...att, lastModelAt: now });
+    send(ws, { type: "accepted", modelAt: now, bricks: seat.bricks });
     this.toSpectators(this.seatMessage(seat, true, { model: b64 }));
     await this.scheduleFlush();
   }

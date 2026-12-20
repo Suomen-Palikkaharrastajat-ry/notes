@@ -33,7 +33,7 @@ name = "COMPETITION_QUOTA"
 class_name = "CompetitionQuota"
 
 # Per-IP edge limits for competitions (Workers Rate Limiting; keyed by
-# CF-Connecting-IP). The create limit applies only without TOTP seeds.
+# CF-Connecting-IP, IPv6 by /64). Both apply with and without TOTP seeds.
 [[ratelimits]]
 name = "COMPETITION_CREATE_LIMITER"
 namespace_id = "2001"
@@ -42,7 +42,7 @@ simple = { limit = 5, period = 60 }
 [[ratelimits]]
 name = "COMPETITION_WS_LIMITER"
 namespace_id = "2002"
-simple = { limit = 30, period = 60 }
+simple = { limit = 120, period = 60 }
 
 # SQLite-backed Durable Object class — the form required to use Durable Objects
 # on the Workers free plan. State here is in-memory only; SQLite is unused.

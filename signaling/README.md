@@ -112,9 +112,9 @@ Timed building competitions for brick-play. The normative protocol is
 ```
 
 Checks, in order: origin (`403`), method (`405`), TOTP secret well-formed (`500
-server_misconfigured`), per-IP create limit *(only without TOTP)*, body ≤ 48 KB,
+server_misconfigured`), per-IP create limit, body ≤ 48 KB,
 JSON, fields (`400 bad_request`: roomId `^[A-Za-z0-9]{4,16}$` not `CREATE`,
-hostKey `^[A-Za-z0-9_-]{22,64}$`, maxParticipants 1–50, buildMinutes 1–240,
+hostKey `^[A-Za-z0-9_-]{22,64}$`, maxParticipants 1–50, buildMinutes 1–120,
 `now − 15 min ≤ startAt ≤ now + 7 days`; a past `startAt` — a slow host
 clock — is stored as `now`), starter (`400 bad_starter`: must decode; free mode
 → kind `free`; puzzle with a kit block → kind `set`; refused: puzzle without a
@@ -141,14 +141,14 @@ text frames get `pong` from the auto-response (not billed as a wake).
 | `join { token, name? }` | pending | Known token → `joined` (resumed; the older socket of that seat closes `4001`). Unknown: after the end `ended`; no valid name `name_required`; capacity used `full`; kicked token `kicked` + `4003`; else a new seat. |
 | `spectate` | pending | One full `seat` per non-kicked seat, then `counts`. > 200 spectators → `full_spectators` + `4008`. |
 | `host_auth { hostKey }` | spectator | Constant-time hash compare → `host_ok` or `forbidden`. |
-| `model { b }` | participant | Ignored before the start; `ended` after `endAt + 5 s`; `throttled { retryInMs }` within 2 s of the seat's last accepted model; identical model → silently accepted; else decoded and validated — `error rejected_build { reason, detail? }` + `resync { model, modelAt? }`, or stored and fanned out to spectators as `seat` with server-computed `bricks`. |
+| `model { b }` | participant | Ignored before the start; `ended` after `endAt + 5 s`; `throttled { retryInMs }` within 2 s of the seat's last accepted model; identical model → `accepted` only (no store, no fan-out); else decoded and validated — `error rejected_build { reason, detail? }` + `resync { model, modelAt? }`, or stored, acknowledged with `accepted { modelAt, bricks }` and fanned out to spectators as `seat` with server-computed `bricks`. |
 | `thumb { t }` | participant | `data:image/(webp\|jpeg);base64,…` ≤ 60000 chars, floor 10 s, only after an accepted model; fanned out as `seat` with `thumb`. |
 | `rename { name }` | participant | Until `endAt`; fanned out. |
 | `kick { seat }` | host | Seat marked kicked (frees capacity, token can't return), its sockets get `kicked` + `4003`, spectators `seat_removed` + `counts`. |
 | `start_now` / `end_now` | host | Waiting only / building only; `settings { now, settings }` to everyone. |
 
 Server → client: `welcome`, `joined { seat, name, resumed, now, settings, model?, bricks, modelAt? }`,
-`resync`, `settings`, `seat { seat, name, online, bricks, modelAt?, model?, thumbAt?, thumb? }`
+`accepted { modelAt, bricks }` (to the participant, for every accepted model, including an unchanged one), `resync`, `settings`, `seat { seat, name, online, bricks, modelAt?, model?, thumbAt?, thumb? }`
 (full on spectate, partial afterwards), `seat_removed`, `counts { seatsTaken,
 maxParticipants, online, spectators }` (≤ 1/s), `host_ok`, `error { code, message?, retryInMs?, reason?, detail? }`.
 
@@ -195,8 +195,8 @@ CREATE TABLE seats (seat INTEGER PRIMARY KEY, token_hash TEXT NOT NULL UNIQUE,
   `{ role, seat?, host?, lastModelAt?, lastThumbAt?, budget }`.
 - Seat tokens and the host key are stored as SHA-256 hex only.
 - Accepted models/thumbnails are fanned out immediately and written lazily: one
-  `UPDATE` per dirty seat in `alarm()` 3 s later, and synchronously on `end_now`
-  and when a participant disconnects. An eviction before a flush can lose ≤ 3 s
+  `UPDATE` per dirty seat in `alarm()` 10 s later, and synchronously on `end_now`,
+  when a participant disconnects and at `endAt + 5 s`. An eviction before a flush can lose ≤ 10 s
   of a build (the client's next push heals it).
 - The alarm also fires at `endAt + 5 s` (final flush) and at `purge_at`:
   `endAt + 7 days`, or `endAt + 2 hours` if nobody ever took a seat. Purging
@@ -208,8 +208,8 @@ CREATE TABLE seats (seat INTEGER PRIMARY KEY, token_hash TEXT NOT NULL UNIQUE,
 
 | Limit | Where | Scope | Over the limit |
 |-------|-------|-------|----------------|
-| 5 creates / 60 s per IP | `COMPETITION_CREATE_LIMITER` (Workers Rate Limiting) | **only without TOTP seeds** | `429 rate_limited` |
-| 30 WebSocket upgrades / 60 s per IP | `COMPETITION_WS_LIMITER` | always | `429 rate_limited` (before the upgrade) |
+| 5 creates / 60 s per IP | `COMPETITION_CREATE_LIMITER` (Workers Rate Limiting) | always (with or without TOTP) | `429 rate_limited` |
+| 120 WebSocket upgrades / 60 s per IP | `COMPETITION_WS_LIMITER` | always | `429 rate_limited` (before the upgrade) |
 | 30 creates per UTC day, 10 active competitions | `CompetitionQuota` (`COMPETITION_DAILY_CREATES`, `COMPETITION_MAX_ACTIVE`) | **only without TOTP seeds** | `429 quota_exceeded` |
 | 5 failed TOTP codes per IP per rolling hour | `CompetitionQuota` (in memory) | with TOTP seeds | `429 rate_limited` (checked before the code) |
 | 10 msg/s burst, 60 msg / 10 s sustained | `CompetitionRoom`, per socket | always | `error rate_limited` + close `4029` |
@@ -237,9 +237,9 @@ CREATE TABLE seats (seat INTEGER PRIMARY KEY, token_hash TEXT NOT NULL UNIQUE,
 With the secret `COMPETITION_TOTP_SEEDS` set, creating a competition requires a
 6-digit code from an authenticator app (RFC 6238: HMAC-SHA1, 30 s step,
 ±1 step accepted). Each organizer has their own labelled seed, so one can be
-revoked without affecting the others. With TOTP on, the create quota and the
-per-IP create limit are off; the gate plus its per-IP failure lockout is the
-only create limit. Without the secret anyone on an allowed origin can create
+revoked without affecting the others. With TOTP on, the global create quota
+is off; the gate, its per-IP failure lockout and the 5/min per-IP create limit
+remain. Without the secret anyone on an allowed origin can create
 competitions, within the quota.
 
 The secret's format is comma-separated `label:BASE32SEED` entries, e.g.
@@ -310,7 +310,7 @@ npx wrangler secret delete COMPETITION_TOTP_SEEDS
 
 Creation is then open to every allowed origin again, and the global quota
 (`COMPETITION_DAILY_CREATES`, default 30/day; `COMPETITION_MAX_ACTIVE`,
-default 10) plus the 5/min per-IP create limit apply.
+default 10) applies again; the 5/min per-IP create limit applies either way.
 
 ### Local testing
 
@@ -353,7 +353,7 @@ That seed is the RFC 6238 test seed — use it only locally.
   `CompetitionQuota` (all `new_sqlite_classes`). Deploy `v3` before brick-play
   ships competitions.
 - Rate limiting (`[[ratelimits]]`): `COMPETITION_CREATE_LIMITER` (namespace
-  `2001`, 5 / 60 s) and `COMPETITION_WS_LIMITER` (namespace `2002`, 30 / 60 s).
+  `2001`, 5 / 60 s) and `COMPETITION_WS_LIMITER` (namespace `2002`, 120 / 60 s).
   Namespace ids are arbitrary but must be unique per account.
 
 | Name | Kind | Default | Meaning |
@@ -433,7 +433,7 @@ Local state persists in `.wrangler/state` (gitignored); use `--persist-to <dir>`
 for a throwaway database. Local secrets go in `.dev.vars` (gitignored). The rate
 limit bindings are simulated locally; without `CF-Connecting-IP` every local
 request shares the key `"unknown"`, so very frequent reconnects can hit the
-30 upgrades/min limit.
+120 upgrades/min limit.
 
 ---
 
@@ -454,10 +454,12 @@ npm test                   # unit, competition integration, then the phase 2 sui
 - `scripts/test-competition-logic.ts`, `scripts/test-totp.ts` (RFC 4226/6238
   vectors) — pure functions.
 - `scripts/test-competition.ts` — starts fresh `wrangler dev` instances with
-  their own `--persist-to` on `127.0.0.1:8791` (main suite) and `8792`–`8794`
-  (quota caps, TOTP gate, malformed TOTP secret), sends no `Origin` and a
+  their own `--persist-to` on `127.0.0.1:8791` (main suite) and `8792`–`8795`
+  (quota caps; TOTP gate from a generated config with a raised create limit, so
+  the lockout is tested on its own; malformed TOTP secret; TOTP gate with the real
+  config), sends no `Origin` and a
   distinct `CF-Connecting-IP` per client. `COMPETITION_BASE_URL=http://host:port`
-  runs only the main suite against a running Worker. Takes ~30 s.
+  runs only the main suite against a running Worker. Takes ~45 s.
 - `scripts/test-phase2.ts` — collab and `Room` integration tests on port 8788
   (`BASE_URL` overrides; also spawns 8789 and 8790). Its CORS checks use an
   origin from the default allowlist, so it needs a Worker with the defaults.

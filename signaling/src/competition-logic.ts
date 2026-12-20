@@ -19,12 +19,12 @@ export const MAX_FRAME = 65536;
 export const MAX_MODEL_B64 = 40000;
 export const MAX_THUMB = 60000;
 export const MAX_CREATE_BODY = 48 * 1024;
-export const MAX_BUILD_MINUTES = 240;
+export const MAX_BUILD_MINUTES = 120;
 export const MODEL_FLOOR_MS = 2000;
 export const THUMB_FLOOR_MS = 10000;
 export const GRACE_MS = 5000;
 export const PURGE_AFTER_MS = 7 * 24 * 3600 * 1000;
-export const FLUSH_DELAY_MS = 3000;
+export const FLUSH_DELAY_MS = 10000;
 export const COUNTS_INTERVAL_MS = 1000;
 /** A host clock this far behind is still accepted; startAt is clamped to now (CR-6). */
 export const START_PAST_SLACK_MS = 15 * 60 * 1000;

@@ -286,9 +286,9 @@ async function createCompetition(
   const gated = seeds.seeds.length > 0;
   const ip = clientIp(request);
 
-  // Without the TOTP gate, creation is capped per IP and globally (§13, §15).
+  // Per-IP create limit, with or without TOTP (§17 Q2); the global quota
+  // below applies only without TOTP (§15).
   if (
-    !gated &&
     env.COMPETITION_CREATE_LIMITER &&
     !(await env.COMPETITION_CREATE_LIMITER.limit({ key: ip })).success
   ) {

@@ -79,8 +79,8 @@ test("validateCreate: bounds", () => {
   assert.equal(code(validateCreate(body({}, { maxParticipants: 50 }), NOW)), "ok");
   assert.equal(code(validateCreate(body({}, { maxParticipants: 2.5 }), NOW)), "bad_request");
   assert.equal(code(validateCreate(body({}, { buildMinutes: 0 }), NOW)), "bad_request");
-  assert.equal(code(validateCreate(body({}, { buildMinutes: 241 }), NOW)), "bad_request");
-  assert.equal(code(validateCreate(body({}, { buildMinutes: 240 }), NOW)), "ok");
+  assert.equal(code(validateCreate(body({}, { buildMinutes: 121 }), NOW)), "bad_request");
+  assert.equal(code(validateCreate(body({}, { buildMinutes: 120 }), NOW)), "ok");
   assert.equal(code(validateCreate(body({}, { startAt: NOW - 15 * 60_000 }), NOW)), "ok");
   assert.equal(code(validateCreate(body({}, { startAt: NOW - 15 * 60_000 - 1 }), NOW)), "bad_request");
   assert.equal(code(validateCreate(body({}, { startAt: NOW + 7 * 86400_000 }), NOW)), "ok");

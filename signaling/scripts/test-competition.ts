@@ -3,7 +3,8 @@
 //
 // Spawns fresh local Workers (own --persist-to directories) on 127.0.0.1:
 //   8791 main suite (quota caps raised), 8792 quota caps (no TOTP),
-//   8793 TOTP gate, 8794 malformed TOTP secret.
+//   8793 TOTP gate (create edge limit raised via a generated config),
+//   8794 malformed TOTP secret, 8795 TOTP gate with the real config.
 // COMPETITION_BASE_URL=http://host:port runs only the main suite against an
 // already running Worker (it must allow origin-less requests and have high
 // COMPETITION_MAX_ACTIVE / COMPETITION_DAILY_CREATES).
@@ -12,9 +13,9 @@
 // only trip where a test means them to.
 
 import { spawn, type ChildProcess } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 
 import { bytesToBase64 } from "../src/brick-payload.ts";
 import { base32Decode, totpAt } from "../src/totp.ts";
@@ -343,6 +344,8 @@ async function testSeatsAndSpectators(base: string): Promise<void> {
 
   // 5. Spectators, live models, thumbnails, online flips.
   p1c.send({ type: "model", b: FREE_A });
+  const acc1 = await p1c.next("accepted");
+  check(typeof acc1.modelAt === "number" && acc1.bricks === 1, "accepted model → participant gets accepted { modelAt, bricks } (§17 Q5)");
   const s1 = await spectator(base, room);
   check(s1.welcome.starter === FREE_EMPTY, "late spectator gets welcome with the starter");
   const seat1 = s1.seats.find((s) => s.seat === 1);
@@ -358,6 +361,8 @@ async function testSeatsAndSpectators(base: string): Promise<void> {
   check(s2seat1?.model === FREE_A && s2seat1?.thumb === thumb, "second late spectator sees model + thumbnail");
   await sleep(2100);
   p1c.send({ type: "model", b: FREE_B });
+  const accB = await p1c.next("accepted");
+  check(accB.bricks === 2 && accB.modelAt > acc1.modelAt, "a newer accepted model gets a newer modelAt");
   const live1 = await s1.c.next((m) => m.type === "seat" && m.model === FREE_B);
   const live2 = await s2.c.next((m) => m.type === "seat" && m.model === FREE_B);
   check(live1.bricks === 2 && live2.bricks === 2 && live1.thumb === undefined, "live model reaches both spectators with server bricks");
@@ -373,6 +378,8 @@ async function testSeatsAndSpectators(base: string): Promise<void> {
   await sleep(2100);
   p1c.send({ type: "model", b: FREE_B });
   check(await p1c.none("error", 500), "re-sending the stored model is accepted silently");
+  const accSame = await p1c.next("accepted");
+  check(accSame.modelAt === accB.modelAt && accSame.bricks === 2, "…and still acknowledged with accepted (same modelAt, no fan-out)");
   check(await s1.c.none((m) => m.type === "seat" && m.model, 300), "an unchanged model is not fanned out");
 
   // 7. Host auth, kick.
@@ -451,6 +458,7 @@ async function testSetCompetition(base: string): Promise<void> {
     check(e.code === "rejected_build" && e.reason === reason, `rejected_build ${reason}`);
     const rs = await p.next("resync");
     check(rs.model === SET_STARTER && rs.modelAt === undefined, `${reason}: resync carries the starter (no accepted model yet)`);
+    check(!p.queue.some((m) => m.type === "accepted"), `${reason}: no accepted for a rejected build`);
   }
   const over = (await (async () => {
     p.send({ type: "model", b: SET_OVER });
@@ -462,6 +470,7 @@ async function testSetCompetition(base: string): Promise<void> {
   p.send({ type: "model", b: SET_WITHIN });
   const acc = await s.c.next((m) => m.type === "seat" && m.model === SET_WITHIN);
   check(acc.bricks === 4, "within-kit build accepted with server-computed bricks");
+  check((await p.next("accepted")).bricks === 4, "participant gets accepted with the server-computed bricks");
   await sleep(2100);
   p.send({ type: "model", b: SET_OVER });
   check((await p.next("error")).reason === "kit_exceeded", "later over-kit build rejected");
@@ -550,7 +559,7 @@ async function testSocketLimits(base: string): Promise<void> {
   const ip = freshIp();
   let opened = 0;
   let refused = 0;
-  for (let i = 0; i < 31; i++) {
+  for (let i = 0; i < 121; i++) {
     try {
       const c = await Client.connect(base, room, ip);
       opened++;
@@ -559,7 +568,7 @@ async function testSocketLimits(base: string): Promise<void> {
       refused++;
     }
   }
-  check(opened === 30 && refused === 1, `31 upgrades/min from one IP → 30 open, 1 refused (got ${opened}/${refused})`);
+  check(opened === 120 && refused === 1, `121 upgrades/min from one IP → 120 open, 1 refused (got ${opened}/${refused})`);
 }
 
 // ── Gate instances ──────────────────────────────────────────────────────────────
@@ -600,7 +609,7 @@ async function wrongCode(): Promise<string> {
 }
 
 async function testTotp(base: string): Promise<void> {
-  console.log("\n--- 16. TOTP gate (quota caps 1/1 bypassed) ---");
+  console.log("\n--- 16. TOTP gate (quota caps 1/1 bypassed; create edge limit raised to isolate the lockout) ---");
   const missing = await create(base);
   check(missing.status === 403 && missing.json.code === "totp_required", `no code → 403 totp_required (got ${missing.status} ${missing.json.code})`);
   const wrong = await create(base, { totp: await wrongCode() });
@@ -615,8 +624,8 @@ async function testTotp(base: string): Promise<void> {
   check((await create(base, { totp: prev })).status === 201, "previous-step code of a second seed → 201");
   const ip = freshIp();
   const statuses: number[] = [];
-  for (let i = 0; i < 7; i++) statuses.push((await create(base, { ip, totp: bob })).status);
-  check(statuses.every((s) => s === 201), `with TOTP the quota (1 active, 1/day) and per-IP create limit are bypassed (${statuses.join(",")})`);
+  for (let i = 0; i < 5; i++) statuses.push((await create(base, { ip, totp: bob })).status);
+  check(statuses.every((s) => s === 201), `with TOTP the global quota (1 active, 1/day) is bypassed (${statuses.join(",")})`);
 
   // CR-1: a parallel burst from one IP can't exceed 5 attempts.
   const burstIp = freshIp();
@@ -646,6 +655,21 @@ async function testTotp(base: string): Promise<void> {
   check(other.status === 201, "other IPs are not locked out");
 }
 
+async function testTotpEdgeLimit(base: string): Promise<void> {
+  console.log("\n--- 16b. TOTP gate with the real config: per-IP create limit still applies (§17 Q2) ---");
+  const ip = freshIp();
+  const statuses: number[] = [];
+  for (let i = 0; i < 6; i++) {
+    statuses.push((await create(base, { ip, totp: await totpAt(base32Decode(RFC_SEED_B32)!, Date.now()) })).status);
+  }
+  const last = await create(base, { ip, totp: await totpAt(base32Decode(RFC_SEED_B32)!, Date.now()) });
+  check(
+    statuses.slice(0, 5).every((c) => c === 201) && last.status === 429 && last.json.code === "rate_limited",
+    `with TOTP, 6+ valid creates/min from one IP → 429 rate_limited (${statuses.join(",")},${last.status})`,
+  );
+  check((await create(base, { totp: await totpAt(base32Decode(RFC_SEED_B32)!, Date.now()) })).status === 201, "another IP is unaffected");
+}
+
 async function testMisconfigured(base: string): Promise<void> {
   console.log("\n--- 17. Malformed COMPETITION_TOTP_SEEDS ---");
   const r = await create(base, { totp: "123456" });
@@ -669,11 +693,23 @@ async function isUp(base: string): Promise<boolean> {
   }
 }
 
-async function startWorker(port: number, vars: Record<string, string>): Promise<Instance> {
+async function startWorker(port: number, vars: Record<string, string>, createLimit?: number): Promise<Instance> {
   const base = `http://127.0.0.1:${port}`;
   if (await isUp(base)) throw new Error(`port ${port} is already in use`);
   const persist = mkdtempSync(join(tmpdir(), "competition-test-"));
   const args = ["wrangler", "dev", "--port", String(port), "--ip", "127.0.0.1", "--persist-to", persist];
+  if (createLimit !== undefined) {
+    // A copy of wrangler.toml with a raised per-IP create limit (to test the
+    // TOTP lockout without the edge limiter masking it).
+    const original = readFileSync("wrangler.toml", "utf8");
+    const patched = original
+      .replace('main = "src/index.ts"', `main = ${JSON.stringify(resolve("src/index.ts"))}`)
+      .replace(/(name = "COMPETITION_CREATE_LIMITER"[\s\S]*?simple = \{ limit = )\d+/, `$1${createLimit}`);
+    if (patched === original || !patched.includes(`limit = ${createLimit}`)) throw new Error("could not patch wrangler.toml");
+    const config = join(persist, "wrangler.toml");
+    writeFileSync(config, patched);
+    args.push("--config", config);
+  }
   for (const [k, v] of Object.entries(vars)) args.push("--var", `${k}:${v}`);
   const proc: ChildProcess = spawn("npx", args, { cwd: process.cwd(), stdio: "ignore", detached: true });
   const stop = () => {
@@ -717,9 +753,12 @@ async function run(): Promise<void> {
         COMPETITION_TOTP_SEEDS: `alice:${RFC_SEED_B32},bob:${BOB_SEED_B32}`,
         COMPETITION_MAX_ACTIVE: "1",
         COMPETITION_DAILY_CREATES: "1",
-      });
+      }, 1000);
       instances.push(totp);
       await testTotp(totp.base);
+      const totpEdge = await startWorker(8795, { COMPETITION_TOTP_SEEDS: `alice:${RFC_SEED_B32}` });
+      instances.push(totpEdge);
+      await testTotpEdgeLimit(totpEdge.base);
       const broken = await startWorker(8794, { COMPETITION_TOTP_SEEDS: "alice:short" });
       instances.push(broken);
       await testMisconfigured(broken.base);
