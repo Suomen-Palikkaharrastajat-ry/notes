@@ -8,8 +8,10 @@
 // from SQLite (meta + seat summaries, starter re-decoded) and from each
 // socket's attachment `{ role, seat?, host?, lastModelAt?, lastThumbAt? }`.
 // Accepted models/thumbnails are fanned out immediately but written lazily: a
-// dirty map is flushed by `alarm()` FLUSH_DELAY_MS (10 s) later (one UPDATE per dirty
-// seat), and synchronously on `end_now` and participant disconnects.
+// dirty map is flushed by an in-memory timer FLUSH_DELAY_MS (10 s) later (one
+// UPDATE per dirty seat; the pending timer keeps the object from hibernating
+// with unwritten builds), and synchronously on `end_now`, participant
+// disconnects and the end + grace alarm.
 
 import { DurableObject } from "cloudflare:workers";
 import { isAllowedOrigin, type Env } from "./index.ts";
@@ -107,7 +109,7 @@ export class CompetitionRoom extends DurableObject<Env> {
   private starter: Decoded | null = null;
   private seats = new Map<number, SeatState>();
   private dirty = new Map<number, Dirty>();
-  private flushAt: number | null = null;
+  private flushTimer: ReturnType<typeof setTimeout> | null = null;
   private closed = new WeakSet<WebSocket>();
   private lastCountsAt = 0;
   private countsTimer: ReturnType<typeof setTimeout> | null = null;
@@ -206,14 +208,15 @@ export class CompetitionRoom extends DurableObject<Env> {
       );
     }
     this.dirty.clear();
-    this.flushAt = null;
+    if (this.flushTimer !== null) clearTimeout(this.flushTimer);
+    this.flushTimer = null;
   }
 
   private async rearm(): Promise<void> {
     if (!this.meta) return;
     const t = nextAlarm({
       now: Date.now(),
-      flushAt: this.flushAt,
+      flushAt: null,
       endAt: this.meta.settings.endAt,
       purgeAt: this.meta.purgeAt,
     });
@@ -221,10 +224,19 @@ export class CompetitionRoom extends DurableObject<Env> {
     if (current !== t) await this.ctx.storage.setAlarm(t);
   }
 
-  private async scheduleFlush(): Promise<void> {
-    if (this.flushAt !== null) return;
-    this.flushAt = Date.now() + FLUSH_DELAY_MS;
-    await this.rearm();
+  /**
+   * Write the dirty seats FLUSH_DELAY_MS from now. An in-memory timer, not a
+   * storage alarm: the dirty map lives in memory, and a pending timer keeps the
+   * object from hibernating (which would discard the map) until it has been
+   * written. It also saves the billed `setAlarm` row write per cycle. The alarm
+   * stays for the end + grace flush and the purge.
+   */
+  private scheduleFlush(): void {
+    if (this.flushTimer !== null) return;
+    this.flushTimer = setTimeout(() => {
+      this.flushTimer = null;
+      this.flush();
+    }, FLUSH_DELAY_MS);
   }
 
   // ── HTTP ───────────────────────────────────────────────────────────────────
@@ -642,7 +654,7 @@ export class CompetitionRoom extends DurableObject<Env> {
     this.setAtt(ws, { ...att, lastModelAt: now });
     send(ws, { type: "accepted", modelAt: now, bricks: seat.bricks });
     this.toSpectators(this.seatMessage(seat, true, { model: b64 }));
-    await this.scheduleFlush();
+    this.scheduleFlush();
   }
 
   private async thumb(ws: WebSocket, att: Attachment, seat: SeatState, t: string): Promise<void> {
@@ -657,7 +669,7 @@ export class CompetitionRoom extends DurableObject<Env> {
     this.dirty.set(seat.seat, { ...this.dirty.get(seat.seat), thumb: t });
     this.setAtt(ws, { ...att, lastThumbAt: now });
     this.toSpectators(this.seatMessage(seat, true, { thumb: t }));
-    await this.scheduleFlush();
+    this.scheduleFlush();
   }
 
   private rename(ws: WebSocket, seat: SeatState, raw: string): void {

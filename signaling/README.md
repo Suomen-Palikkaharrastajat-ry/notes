@@ -131,7 +131,9 @@ message (`host_auth`), never in a URL query.
 
 ### WebSocket: `GET /competition/{roomId}`
 
-No query parameters. The upgrade is always accepted; an unknown room gets
+No query parameters; any other method than `GET` is `405` (rooms are created
+only through `POST /competition/create`, whose request to the room carries an
+internal marker header). The upgrade is always accepted; an unknown room gets
 `error not_found` and close `4004` without touching storage. The first frame is
 `welcome { roomId, now, kind, settings, seatsTaken, starter }`. Client `ping`
 text frames get `pong` from the auto-response (not billed as a wake).
@@ -195,9 +197,11 @@ CREATE TABLE seats (seat INTEGER PRIMARY KEY, token_hash TEXT NOT NULL UNIQUE,
   `{ role, seat?, host?, lastModelAt?, lastThumbAt?, budget }`.
 - Seat tokens and the host key are stored as SHA-256 hex only.
 - Accepted models/thumbnails are fanned out immediately and written lazily: one
-  `UPDATE` per dirty seat in `alarm()` 10 s later, and synchronously on `end_now`,
-  when a participant disconnects and at `endAt + 5 s`. An eviction before a flush can lose ≤ 10 s
-  of a build (the client's next push heals it).
+  `UPDATE` per dirty seat from an in-memory timer 10 s later (not a storage alarm:
+  the pending timer keeps the object from hibernating, which would discard the
+  unwritten builds, and saves a billed `setAlarm` per cycle), and synchronously on
+  `end_now`, when a participant disconnects and at `endAt + 5 s`. An eviction
+  (deploy, crash) before a flush can lose ≤ 10 s of a build (the client's next push heals it).
 - The alarm also fires at `endAt + 5 s` (final flush) and at `purge_at`:
   `endAt + 7 days`, or `endAt + 2 hours` if nobody ever took a seat. Purging
   closes every socket with `1001 purged` and deletes all storage.
