@@ -22,6 +22,11 @@ import {
   isAllowedOrigin as checkOrigin,
   corsHeaders,
 } from "./cors.ts";
+import {
+  extractAuthToken,
+  isMemberGatedRoom,
+  verifyPocketBaseMemberToken,
+} from "./member-auth.ts";
 
 export { Room } from "./room.ts";
 export { CollabRoom } from "./collab-room.ts";
@@ -51,6 +56,10 @@ export interface Env {
   // Test override of how long a broadcaster may go without its keep-alive
   // before a `takeover=1` broadcaster may replace it (ms; default 25000).
   BROADCASTER_STALE_MS?: string;
+  // Optional PocketBase URL (e.g. `https://data.palikkaharrastajat.fi`) to
+  // enforce server-verified member auth on `MEMBER_GATED_ROOMS` (default `KERHOTILA`).
+  POCKETBASE_URL?: string;
+  MEMBER_GATED_ROOMS?: string;
 }
 
 // Minimal ICE-server shape (the DOM RTCIceServer type is unavailable in the
@@ -253,7 +262,31 @@ export default {
       if (!isAllowedOrigin(origin, env)) {
         return new Response("Forbidden origin", { status: 403 });
       }
-      const id = env.ROOMS.idFromName(room[1].toUpperCase());
+      const roomId = room[1].toUpperCase();
+      const id = env.ROOMS.idFromName(roomId);
+      if (isMemberGatedRoom(roomId, env.POCKETBASE_URL, env.MEMBER_GATED_ROOMS)) {
+        const role = url.searchParams.get("role") === "broadcaster" ? "broadcaster" : "viewer";
+        const token = extractAuthToken(request);
+        const verification = token
+          ? await verifyPocketBaseMemberToken(token, env.POCKETBASE_URL!)
+          : { verified: false, reason: "missing-token" };
+        if (role === "broadcaster" && !verification.verified) {
+          return jsonErrorResponse(
+            "Member authentication required to host this room",
+            403,
+            origin,
+          );
+        }
+        const headers = new Headers(request.headers);
+        headers.set("X-Club-Member-Gated", "1");
+        headers.set("X-Club-Verified-Member", verification.verified ? "1" : "0");
+        if (verification.verified && verification.userId) {
+          headers.set("X-Club-Member-Id", verification.userId);
+        } else {
+          headers.delete("X-Club-Member-Id");
+        }
+        return env.ROOMS.get(id).fetch(new Request(request, { headers }));
+      }
       return env.ROOMS.get(id).fetch(request);
     }
 
