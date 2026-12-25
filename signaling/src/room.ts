@@ -21,6 +21,9 @@ import { isAllowedOrigin, type Env } from "./index.ts";
 interface Attachment {
   role: "broadcaster" | "viewer";
   viewerId?: string;
+  memberGated?: boolean;
+  verifiedMember?: boolean;
+  memberUserId?: string;
 }
 
 // An open broadcaster socket that has not pinged for this long may be
@@ -81,10 +84,21 @@ export class Room extends DurableObject<Env> {
     const server = pair[1];
     this.ctx.acceptWebSocket(server, [role]);
 
+    const memberGated = request.headers.get("X-Club-Member-Gated") === "1";
+    const verifiedMember = request.headers.get("X-Club-Verified-Member") === "1";
+    const memberUserId = request.headers.get("X-Club-Member-Id") ?? undefined;
+
     const att: Attachment =
       role === "broadcaster"
-        ? { role: "broadcaster" }
-        : { role: "viewer", viewerId: crypto.randomUUID().slice(0, 8) };
+        ? {
+            role: "broadcaster",
+            ...(memberGated ? { memberGated: true, verifiedMember, memberUserId } : {}),
+          }
+        : {
+            role: "viewer",
+            viewerId: crypto.randomUUID().slice(0, 8),
+            ...(memberGated ? { memberGated: true, verifiedMember, memberUserId } : {}),
+          };
     server.serializeAttachment(att);
 
     if (role === "broadcaster") {
@@ -92,7 +106,9 @@ export class Room extends DurableObject<Env> {
       // rebuilds its peers.
       for (const vs of this.ctx.getWebSockets("viewer")) {
         const va = vs.deserializeAttachment() as Attachment | null;
-        if (va?.viewerId) this.send(server, { type: "viewer_join", viewerId: va.viewerId });
+        if (va?.viewerId) {
+          this.send(server, this.viewerJoinPayload(va));
+        }
       }
       this.send(server, { type: "viewers", count: this.viewerIds().size });
       // Clear any orphan idle alarm while an active broadcaster is connected.
@@ -100,7 +116,7 @@ export class Room extends DurableObject<Env> {
     } else {
       const bc = this.broadcaster();
       if (bc) {
-        this.send(bc, { type: "viewer_join", viewerId: att.viewerId! });
+        this.send(bc, this.viewerJoinPayload(att));
         // The just-accepted socket may not be enumerable yet, so count it in
         // explicitly (adding to a Set is idempotent where it already appears).
         const ids = this.viewerIds();
@@ -257,6 +273,20 @@ export class Room extends DurableObject<Env> {
       if (id) ids.add(id);
     }
     return ids;
+  }
+
+  private viewerJoinPayload(att: Attachment): Record<string, unknown> {
+    const payload: Record<string, unknown> = {
+      type: "viewer_join",
+      viewerId: att.viewerId!,
+    };
+    if (att.memberGated) {
+      payload.verifiedMember = Boolean(att.verifiedMember);
+      if (att.verifiedMember && att.memberUserId) {
+        payload.memberUserId = att.memberUserId;
+      }
+    }
+    return payload;
   }
 
   private send(ws: WebSocket, msg: unknown): void {

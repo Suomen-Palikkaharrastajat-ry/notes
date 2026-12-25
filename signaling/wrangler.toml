@@ -11,10 +11,18 @@
 #   [vars]
 #   ALLOWED_ORIGINS = "https://example.com"
 #   or: npx wrangler secret put ALLOWED_ORIGINS
+# PocketBase member verification for Kerhotila (optional):
+#   [vars]
+#   POCKETBASE_URL = "https://data.palikkaharrastajat.fi"
+#   MEMBER_GATED_ROOMS = "KERHOTILA"
 
 name = "broadcast-signaling"
 main = "src/index.ts"
 compatibility_date = "2026-06-15"
+
+[vars]
+POCKETBASE_URL = "https://data.palikkaharrastajat.fi"
+MEMBER_GATED_ROOMS = "KERHOTILA"
 
 [[durable_objects.bindings]]
 name = "ROOMS"
